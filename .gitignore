@@ -1,0 +1,33 @@
+# ===== OS =====
+.DS_Store
+
+# ===== IntelliJ =====
+.idea/
+*.iml
+out/
+
+# ===== VS Code =====
+.vscode/
+
+# ===== Java / build =====
+target/
+build/
+*.class
+*.log
+
+# ===== Gradle =====
+.gradle/
+
+# ===== Maven =====
+.mvn/wrapper/maven-wrapper.jar
+
+# ===== Spring Boot =====
+*.pid
+
+# ===== Env / secrets =====
+.env
+.env.*
+!*.example
+
+# ===== Misc =====
+*.swp

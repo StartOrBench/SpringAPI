@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: StartOrBenchAPI
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  # Optional but useful
+  sql:
+    init:
+      mode: never  # set to "always" only if you want schema.sql/data.sql auto-run
+
+logging:
+  level:
+    org.springframework.jdbc.core: INFO
