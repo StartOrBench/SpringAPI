@@ -1,0 +1,87 @@
+package com.example.StartOrBenchAPI.nflPlayers;
+
+import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerDto;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class NflPlayerRepository {
+    private final JdbcTemplate jdbc;
+
+    public NflPlayerRepository(JdbcTemplate jdbc){
+        this.jdbc = jdbc;
+    }
+
+    private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
+            new NflPlayerDto(
+                    (Integer) rs.getObject("player_id"),
+                    rs.getString("team_key"),
+                    (Integer) rs.getObject("number"),
+                    rs.getString("first_name"),
+                    rs.getString("last_name"),
+                    rs.getString("full_name"),
+                    rs.getString("position"),
+                    rs.getString("pos_category"),
+                    (Boolean) rs.getObject("active"),
+                    rs.getString("status"),
+                    rs.getString("height"),
+                    (Integer) rs.getObject("weight"),
+                    rs.getObject("birthdate", LocalDate.class),
+                    (Integer) rs.getObject("experience"),
+                    rs.getString("headshot_url")
+            );
+
+    public Optional<NflPlayerDto> findById(Integer playerId) {
+        List<NflPlayerDto> results = jdbc.query(
+                """
+                SELECT
+                  player_id, team_key, number, first_name, last_name, full_name,
+                  position, pos_category, active, status, height, weight, birthdate,
+                  experience, headshot_url
+                FROM nfl_players
+                WHERE player_id = ?
+                """,
+                NFL_PLAYER_MAPPER,
+                playerId
+        );
+
+        return results.stream().findFirst();
+    }
+    // Explicit name matching
+    public List<NflPlayerDto> findByName(String fullName) {
+        return jdbc.query(
+                """
+                SELECT
+                  player_id, team_key, number, first_name, last_name, full_name,
+                  position, pos_category, active, status, height, weight, birthdate,
+                  experience, headshot_url
+                FROM nfl_players
+                WHERE full_name ILIKE ?
+                """,
+                NFL_PLAYER_MAPPER,
+                fullName
+        );
+    }
+    // searches for names matches "mahomes" not "Patrick Mahomes" etc...
+    public List<NflPlayerDto> searchByName(String query) {
+        return jdbc.query(
+                """
+                SELECT
+                  player_id, team_key, number, first_name, last_name, full_name,
+                  position, pos_category, active, status, height, weight, birthdate,
+                  experience, headshot_url
+                FROM nfl_players
+                WHERE full_name ILIKE ?
+                ORDER BY full_name
+                LIMIT 50
+                """,
+                NFL_PLAYER_MAPPER,
+                "%" + query + "%"
+        );
+    }
+}

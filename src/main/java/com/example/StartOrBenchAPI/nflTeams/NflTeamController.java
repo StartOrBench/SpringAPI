@@ -1,28 +1,27 @@
-package com.example.StartOrBenchAPI.teams;
+package com.example.StartOrBenchAPI.nflTeams;
 
-import com.example.StartOrBenchAPI.teams.dto.TeamDto;
+import com.example.StartOrBenchAPI.nflTeams.dto.NflTeamDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.UUID;
-
 @RestController
 @RequestMapping("/teams")
-public class TeamController {
+public class NflTeamController {
 
-    private final TeamRepository repo;
+    private final NflTeamRepository repo;
 
-    public TeamController(TeamRepository repo) {
+    public NflTeamController(NflTeamRepository repo) {
         this.repo = repo;
     }
 
 
-    @GetMapping("/{id}")
-    public ResponseEntity<TeamDto> getById(@PathVariable UUID id) {
-        return repo.findById(id)
+    @GetMapping("/{teamKey}")
+    public ResponseEntity<NflTeamDto> getByTeamKey(@PathVariable String teamKey) {
+
+        return repo.findByTeamKey(teamKey.toUpperCase())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
