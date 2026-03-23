@@ -1,9 +1,11 @@
 package com.example.StartOrBenchAPI.nflPlayers.dto;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record NflPlayerDto(
-        Integer playerId,
+        UUID playerId,
+        Integer sleeperId,
         String teamKey,
         Integer number,
         String firstName,

@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/players")
@@ -27,7 +28,7 @@ public class NflPlayerController {
      * - Returns 400 Bad Request automatically if the UUID format is invalid.
      */
     @GetMapping("/{playerId}")
-    public ResponseEntity<NflPlayerDto> getById(@PathVariable Integer playerId) {
+    public ResponseEntity<NflPlayerDto> getById(@PathVariable UUID playerId) {
         return repo.findById(playerId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

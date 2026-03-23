@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class NflPlayerRepository {
@@ -19,7 +20,8 @@ public class NflPlayerRepository {
 
     private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
             new NflPlayerDto(
-                    (Integer) rs.getObject("player_id"),
+                    (UUID) rs.getObject("player_id"),
+                    (Integer) rs.getObject("sleeper_id"),
                     rs.getString("team_key"),
                     (Integer) rs.getObject("number"),
                     rs.getString("first_name"),
@@ -36,11 +38,11 @@ public class NflPlayerRepository {
                     rs.getString("headshot_url")
             );
 
-    public Optional<NflPlayerDto> findById(Integer playerId) {
+    public Optional<NflPlayerDto> findById(UUID playerId) {
         List<NflPlayerDto> results = jdbc.query(
                 """
                 SELECT
-                  player_id, team_key, number, first_name, last_name, full_name,
+                  player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
                   position, pos_category, active, status, height, weight, birthdate,
                   experience, headshot_url
                 FROM nfl_players
