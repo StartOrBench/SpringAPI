@@ -1,5 +1,8 @@
 package com.example.StartOrBenchAPI.nflTeams.dto;
 
+/**
+ * Represents a single NFL team returned from the database.
+ */
 public record NflTeamDto(
         String teamKey,
         Integer teamId,

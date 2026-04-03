@@ -3,6 +3,9 @@ package com.example.StartOrBenchAPI.nflPlayers.dto;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Represents a single NFL player returned from the database.
+ */
 public record NflPlayerDto(
         UUID playerId,
         Integer sleeperId,

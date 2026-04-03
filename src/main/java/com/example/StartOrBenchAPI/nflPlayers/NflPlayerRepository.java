@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Data access for the {@code nfl_players} table.
+ */
 @Repository
 public class NflPlayerRepository {
     private final JdbcTemplate jdbc;
@@ -38,6 +41,7 @@ public class NflPlayerRepository {
                     rs.getString("headshot_url")
             );
 
+    /** Returns the player with the given UUID, or empty if not found. */
     public Optional<NflPlayerDto> findById(UUID playerId) {
         List<NflPlayerDto> results = jdbc.query(
                 """
@@ -54,7 +58,7 @@ public class NflPlayerRepository {
 
         return results.stream().findFirst();
     }
-    // Explicit name matching
+    /** Returns players whose full name exactly matches {@code fullName} (case-insensitive). */
     public List<NflPlayerDto> findByName(String fullName) {
         return jdbc.query(
                 """
@@ -69,7 +73,7 @@ public class NflPlayerRepository {
                 fullName
         );
     }
-    // searches for names matches "mahomes" not "Patrick Mahomes" etc...
+    /** Returns up to 50 players whose full name contains {@code query} (case-insensitive). */
     public List<NflPlayerDto> searchByName(String query) {
         return jdbc.query(
                 """

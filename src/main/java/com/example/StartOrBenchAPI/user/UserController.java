@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Handles HTTP requests for user authentication and registration.
+ */
 @RestController
 @RequestMapping("")
 public class UserController {
@@ -19,6 +22,10 @@ public class UserController {
         this.repo = repo;
     }
 
+    /**
+     * POST /login — authenticates a user by username or email + password.
+     * Returns 200 with the user on success, or 500 if credentials don't match.
+     */
     @PostMapping("/login")
     public ResponseEntity<UserDto>login(@RequestBody LoginRequest body){
         String login = body.login();
@@ -28,6 +35,10 @@ public class UserController {
                 .orElse(ResponseEntity.status(500).build());
     }
 
+    /**
+     * POST /register — creates a new user.
+     * Returns 409 if the username or email is already taken, or 401 if the insert fails.
+     */
     @PostMapping("/register")
     public ResponseEntity<UserDto>register(@RequestBody CreateUserRequest body){
         if (repo.existsByUsernameOrEmail(body.username(), body.email())) {

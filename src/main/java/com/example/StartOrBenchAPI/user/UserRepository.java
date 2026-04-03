@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Data access for the {@code users} table.
+ */
 @Repository
 public class UserRepository {
     private final JdbcTemplate jdbc;
@@ -32,6 +35,7 @@ public class UserRepository {
 
 
 
+    /** Returns the user matching the given username or email and password, or empty if not found. */
     public Optional<UserDto> findByLoginAndPassword(String login, String password){
         List<UserDto> results = jdbc.query(
                 "SELECT * FROM users  WHERE (username = ? OR email = ?) AND password = ?",
@@ -43,6 +47,7 @@ public class UserRepository {
         return results.stream().findFirst();
      }
 
+     /** Inserts a new user and returns the created record, or empty if the insert fails. */
      public Optional<UserDto> createUser(CreateUserRequest request){
         try{
             jdbc.update(
@@ -56,6 +61,7 @@ public class UserRepository {
 
      }
 
+    /** Returns true if a user with the given username or email already exists. */
     public boolean existsByUsernameOrEmail(String username, String email) {
         List<UserDto> results = jdbc.query(
                 "SELECT * FROM users WHERE username = ? OR email = ?",

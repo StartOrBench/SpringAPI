@@ -8,6 +8,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Data access for the {@code nfl_teams} table.
+ */
 @Repository
 public class NflTeamRepository {
     private final JdbcTemplate jdbc;
@@ -39,6 +42,7 @@ public class NflTeamRepository {
                     rs.getString("logo_url")
             );
 
+    /** Returns the team with the given key (e.g. "KC"), or empty if not found. */
     public Optional<NflTeamDto> findByTeamKey(String teamKey) {
         List<NflTeamDto> results = jdbc.query(
                 """
