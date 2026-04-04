@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Handles HTTP requests for NFL player data.
+ */
 @RestController
 @RequestMapping("/players")
 public class NflPlayerController {
@@ -19,13 +22,8 @@ public class NflPlayerController {
     }
 
     /**
-     * GET /players/{id}
-     * Retrieves a single player by their unique ID.
-     *
-     * This endpoint represents a direct resource lookup.
-     * - Returns 200 OK with a PlayerDto if the player exists.
-     * - Returns 404 Not Found if no player exists with the given ID.
-     * - Returns 400 Bad Request automatically if the UUID format is invalid.
+     * GET /players/{playerId} — returns the player, or 404 if not found.
+     * Returns 400 automatically if the UUID format is invalid.
      */
     @GetMapping("/{playerId}")
     public ResponseEntity<NflPlayerDto> getById(@PathVariable UUID playerId) {
@@ -35,15 +33,8 @@ public class NflPlayerController {
     }
 
     /**
-     * GET /players?playerName=...
-     * Searches for players matching the provided name.
-     *
-     * This endpoint represents a collection query (filtering),
-     * not a single resource lookup.
-     *
-     * - Always returns 200 OK.
-     * - Returns a list of PlayerDto objects.
-     * - Returns an empty list [] if no players match.
+     * GET /players?name={query} — returns players whose full name matches the query (case-insensitive).
+     * Always returns 200, with an empty list if no matches are found.
      */
     @GetMapping(params = "name")
     public List<NflPlayerDto> search(@RequestParam String name) {

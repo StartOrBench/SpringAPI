@@ -7,6 +7,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Handles HTTP requests for NFL team data.
+ */
 @RestController
 @RequestMapping("/teams")
 public class NflTeamController {
@@ -18,6 +21,10 @@ public class NflTeamController {
     }
 
 
+    /**
+     * GET /teams/{teamKey} — returns the team, or 404 if not found.
+     * {@code teamKey} is uppercased before lookup (e.g. "kc" → "KC").
+     */
     @GetMapping("/{teamKey}")
     public ResponseEntity<NflTeamDto> getByTeamKey(@PathVariable String teamKey) {
 
