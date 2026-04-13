@@ -1,4 +1,126 @@
 package com.example.StartOrBenchAPI.sobUsers;
 
-public class SobUserControllerTest {
+import com.example.StartOrBenchAPI.sobUsers.dto.SobUser;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(SobUserController.class)
+class SobUserControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private SobUserRepository repo;
+
+    private static final Timestamp NOW = Timestamp.from(Instant.now());
+    private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    private SobUser sampleUser() {
+        return new SobUser(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
+    }
+
+    // --- /login ---
+
+    @Test
+    void login_validCredentials_returns200() throws Exception {
+        when(repo.findByLoginAndPassword("johndoe", "secret"))
+                .thenReturn(Optional.of(sampleUser()));
+
+        mockMvc.perform(post("/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"johndoe","password":"secret"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("johndoe"))
+                .andExpect(jsonPath("$.email").value("john@example.com"));
+    }
+
+    @Test
+    void login_invalidCredentials_returns500() throws Exception {
+        when(repo.findByLoginAndPassword("johndoe", "wrong"))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"johndoe","password":"wrong"}
+                                """))
+                .andExpect(status().isInternalServerError());
+    }
+
+    // --- /register ---
+
+    @Test
+    void register_newUser_returns200() throws Exception {
+        when(repo.existsByUsernameOrEmail("johndoe", "john@example.com")).thenReturn(false);
+        when(repo.createUser(any())).thenReturn(Optional.of(sampleUser()));
+
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"johndoe",
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "password":"secret"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("johndoe"));
+    }
+
+    @Test
+    void register_duplicateUser_returns409() throws Exception {
+        when(repo.existsByUsernameOrEmail("johndoe", "john@example.com")).thenReturn(true);
+
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"johndoe",
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "password":"secret"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void register_createFails_returns401() throws Exception {
+        when(repo.existsByUsernameOrEmail(any(), any())).thenReturn(false);
+        when(repo.createUser(any())).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"johndoe",
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "password":"secret"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
 }

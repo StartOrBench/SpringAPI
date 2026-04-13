@@ -1,8 +1,7 @@
 package com.example.StartOrBenchAPI.sobUsers;
 
-import com.example.StartOrBenchAPI.user.UserRepository;
-import com.example.StartOrBenchAPI.user.dto.CreateUserRequest;
-import com.example.StartOrBenchAPI.user.dto.UserDto;
+import com.example.StartOrBenchAPI.sobUsers.dto.CreateSobUserRequest;
+import com.example.StartOrBenchAPI.sobUsers.dto.SobUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,102 +18,96 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
-public class SobUserRepositoryTest {
+@ExtendWith(MockitoExtension.class)
+class SobUserRepositoryTest {
 
-    @ExtendWith(MockitoExtension.class)
-    class SobUserRepositoryTest {
+    @Mock
+    private JdbcTemplate jdbc;
 
-        @Mock
-        private JdbcTemplate jdbc;
+    private SobUserRepository repo;
 
-        private UserRepository repo;
+    private static final Timestamp NOW = Timestamp.from(Instant.now());
+    private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-        private static final Timestamp NOW = Timestamp.from(Instant.now());
-        private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    @BeforeEach
+    void setUp() {
+        repo = new SobUserRepository(jdbc);
+    }
 
-        @BeforeEach
-        void setUp() {
-            repo = new UserRepository(jdbc);
-        }
+    private SobUser sampleUser() {
+        return new SobUser(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
+    }
 
-        private UserDto sampleUser() {
-            return new UserDto(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
-        }
+    // --- findByLoginAndPassword ---
 
-        // --- findByLoginAndPassword ---
+    @Test
+    void findByLoginAndPassword_found_returnsUser() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
+                .thenReturn(List.of(sampleUser()));
 
-        @Test
-        void findByLoginAndPassword_found_returnsUser() {
-            when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
-                    .thenReturn(List.of(sampleUser()));
+        Optional<SobUser> result = repo.findByLoginAndPassword("johndoe", "secret");
 
-            Optional<UserDto> result = repo.findByLoginAndPassword("johndoe", "secret");
+        assertThat(result).isPresent();
+        assertThat(result.get().username()).isEqualTo("johndoe");
+        assertThat(result.get().email()).isEqualTo("john@example.com");
+    }
 
-            assertThat(result).isPresent();
-            assertThat(result.get().username()).isEqualTo("johndoe");
-            assertThat(result.get().email()).isEqualTo("john@example.com");
-        }
+    @Test
+    void findByLoginAndPassword_notFound_returnsEmpty() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("wrong")))
+                .thenReturn(List.of());
 
-        @Test
-        void findByLoginAndPassword_notFound_returnsEmpty() {
-            when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("wrong")))
-                    .thenReturn(List.of());
+        Optional<SobUser> result = repo.findByLoginAndPassword("johndoe", "wrong");
 
-            Optional<UserDto> result = repo.findByLoginAndPassword("johndoe", "wrong");
+        assertThat(result).isEmpty();
+    }
 
-            assertThat(result).isEmpty();
-        }
+    // --- existsByUsernameOrEmail ---
 
-        // --- existsByUsernameOrEmail ---
+    @Test
+    void existsByUsernameOrEmail_exists_returnsTrue() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("john@example.com")))
+                .thenReturn(List.of(sampleUser()));
 
-        @Test
-        void existsByUsernameOrEmail_exists_returnsTrue() {
-            when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("john@example.com")))
-                    .thenReturn(List.of(sampleUser()));
+        assertThat(repo.existsByUsernameOrEmail("johndoe", "john@example.com")).isTrue();
+    }
 
-            assertThat(repo.existsByUsernameOrEmail("johndoe", "john@example.com")).isTrue();
-        }
+    @Test
+    void existsByUsernameOrEmail_notExists_returnsFalse() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("newuser"), eq("new@example.com")))
+                .thenReturn(List.of());
 
-        @Test
-        void existsByUsernameOrEmail_notExists_returnsFalse() {
-            when(jdbc.query(anyString(), any(RowMapper.class), eq("newuser"), eq("new@example.com")))
-                    .thenReturn(List.of());
+        assertThat(repo.existsByUsernameOrEmail("newuser", "new@example.com")).isFalse();
+    }
 
-            assertThat(repo.existsByUsernameOrEmail("newuser", "new@example.com")).isFalse();
-        }
+    // --- createUser ---
 
-        // --- createUser ---
+    @Test
+    void createUser_success_returnsUser() {
+        CreateSobUserRequest request = new CreateSobUserRequest("johndoe", "john@example.com", "John", "Doe", "secret");
 
-        @Test
-        void createUser_success_returnsUser() {
-            CreateUserRequest request = new CreateUserRequest("johndoe", "john@example.com", "John", "Doe", "secret");
+        when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
+                .thenReturn(1);
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
+                .thenReturn(List.of(sampleUser()));
 
-            // update() for INSERT
-            when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
-                    .thenReturn(1);
-            // query() for the follow-up findByLoginAndPassword inside createUser
-            when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
-                    .thenReturn(List.of(sampleUser()));
+        Optional<SobUser> result = repo.createUser(request);
 
-            Optional<UserDto> result = repo.createUser(request);
+        assertThat(result).isPresent();
+        assertThat(result.get().username()).isEqualTo("johndoe");
+    }
 
-            assertThat(result).isPresent();
-            assertThat(result.get().username()).isEqualTo("johndoe");
-        }
+    @Test
+    void createUser_jdbcThrows_returnsEmpty() {
+        CreateSobUserRequest request = new CreateSobUserRequest("johndoe", "john@example.com", "John", "Doe", "secret");
 
-        @Test
-        void createUser_jdbcThrows_returnsEmpty() {
-            CreateUserRequest request = new CreateUserRequest("johndoe", "john@example.com", "John", "Doe", "secret");
+        when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
+                .thenThrow(new RuntimeException("DB error"));
 
-            when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
-                    .thenThrow(new RuntimeException("DB error"));
+        Optional<SobUser> result = repo.createUser(request);
 
-            Optional<UserDto> result = repo.createUser(request);
-
-            assertThat(result).isEmpty();
-        }
+        assertThat(result).isEmpty();
     }
 }
