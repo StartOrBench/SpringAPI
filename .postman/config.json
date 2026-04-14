@@ -1,0 +1,15 @@
+{
+  "workspace": {
+    "id": "d2322fb1-9bac-440f-8471-63a49a54a301"
+  },
+  "entities": {
+    "environments": [],
+    "flows": [],
+    "globals": [],
+    "mocks": [],
+    "specs": [],
+    "collections": [
+      "../src/main/resources/Start_or_Bench.postman_collection.json"
+    ]
+  }
+}

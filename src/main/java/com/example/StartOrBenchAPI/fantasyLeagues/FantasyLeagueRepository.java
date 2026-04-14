@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.league;
+package com.example.StartOrBenchAPI.fantasyLeagues;
 
-import com.example.StartOrBenchAPI.league.dto.LeagueDto;
+import com.example.StartOrBenchAPI.fantasyLeagues.dto.FantasyLeagueDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -9,15 +9,15 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public class LeagueRepository {
+public class FantasyLeagueRepository {
     private final JdbcTemplate jdbc;
 
-    public LeagueRepository(JdbcTemplate jdbc) {
+    public FantasyLeagueRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    private static final RowMapper<LeagueDto> LEAGUE_MAPPER = (rs, rowNum) ->
-            new LeagueDto(
+    private static final RowMapper<FantasyLeagueDto> LEAGUE_MAPPER = (rs, rowNum) ->
+            new FantasyLeagueDto(
                     (Integer) rs.getObject("league_id"),
                     (Integer) rs.getObject("season"),
                     rs.getString("league_name"),
@@ -29,8 +29,8 @@ public class LeagueRepository {
                     rs.getTimestamp("updated_at")
             );
 
-    public Optional<LeagueDto> findById(Integer leagueId) {
-        List<LeagueDto> results = jdbc.query(
+    public Optional<FantasyLeagueDto> findById(Integer leagueId) {
+        List<FantasyLeagueDto> results = jdbc.query(
                 """
                 SELECT
                   league_id, season, league_name, roster_size, num_teams,

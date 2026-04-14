@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.league;
+package com.example.StartOrBenchAPI.fantasyLeagues;
 
-import com.example.StartOrBenchAPI.league.dto.LeagueDto;
+import com.example.StartOrBenchAPI.fantasyLeagues.dto.FantasyLeagueDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -16,19 +16,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(LeagueController.class)
-class LeagueControllerTest {
+@WebMvcTest(FantasyLeagueController.class)
+class FantasyLeagueControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private LeagueRepository repo;
+    private FantasyLeagueRepository repo;
 
     private static final Timestamp NOW = Timestamp.from(Instant.now());
 
-    private LeagueDto sampleLeague() {
-        return new LeagueDto(1, 2024, "Test League", 15, 10, null, null, NOW, NOW);
+    private FantasyLeagueDto sampleLeague() {
+        return new FantasyLeagueDto(1, 2024, "Test League", 15, 10, null, null, NOW, NOW);
     }
 
     @Test
