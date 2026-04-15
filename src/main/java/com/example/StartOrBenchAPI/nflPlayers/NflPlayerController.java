@@ -44,11 +44,35 @@ public class NflPlayerController {
         }
     }
 
+    @GetMapping("/getAllActive/{position}")
+    public ResponseEntity<List<NflPlayerDto>>getActiveByPosition(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25")int size,
+            @PathVariable String position){
+
+        try{
+            NflPosition pos = NflPosition.valueOf(position.toUpperCase());
+
+            List<NflPlayerDto> players = repo.getActiveByPosition(page, size, pos.name());
+
+            if(players.isEmpty()){
+                return ResponseEntity.noContent().build();
+            }
+            return ResponseEntity.ok(players);
+
+        }catch(IllegalArgumentException e){
+            return ResponseEntity.badRequest().build();
+        }
+        catch(DataAccessException e){
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
     /**
      * GET /players/getAllActive/{position}
      * Returns list of all active players by position
      */
-    @GetMapping("/getAllActive/{position}")
+    @GetMapping("/getAllActive/{position}/all")
     public ResponseEntity<List<NflPlayerDto>> getActiveByPosition(@PathVariable String position){
         try{
             NflPosition pos = NflPosition.valueOf(position.toUpperCase());
@@ -67,7 +91,6 @@ public class NflPlayerController {
         }
 
     }
-
 
     /**
      * GET /players/{playerId} — returns the player, or 404 if not found.

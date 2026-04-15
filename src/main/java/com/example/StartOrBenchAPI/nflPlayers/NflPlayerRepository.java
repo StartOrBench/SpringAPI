@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.nflPlayers;
 
 import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerSummaryDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -17,9 +18,16 @@ import java.util.UUID;
 public class NflPlayerRepository {
     private final JdbcTemplate jdbc;
 
-    public NflPlayerRepository(JdbcTemplate jdbc){
+    public NflPlayerRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
+
+    private static final RowMapper<NflPlayerSummaryDto> NFL_PLAYER_SUMMARY_MAPPER = (rs, rowNum) ->
+            new NflPlayerSummaryDto(
+                    UUID.fromString(rs.getString("id")),
+                    rs.getString("name"),
+                    rs.getString("position")
+            );
 
     private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
             new NflPlayerDto(
@@ -41,77 +49,106 @@ public class NflPlayerRepository {
                     rs.getString("headshot_url")
             );
 
-    /** Returns a list of all active nfl players */
-    public List<NflPlayerDto>getActivePlayers(){
+    /**
+     * Returns a list of all active nfl players
+     */
+    public List<NflPlayerDto> getActivePlayers() {
         return jdbc.query(
-                        """
-                                        SELECT *
-                                        FROM nfl_players
-                                        WHERE active = true
-                                        """,
-                                        NFL_PLAYER_MAPPER
+                """
+                        SELECT *
+                        FROM nfl_players
+                        WHERE active = true
+                        """,
+                NFL_PLAYER_MAPPER
         );
     }
 
-    public List<NflPlayerDto>getActiveByPosition(String POS){
-        List<NflPlayerDto> results =  jdbc.query(
+    /**
+     * Returns a list of all active nfl players by position
+     */
+    public List<NflPlayerDto> getActiveByPosition(String position) {
+        List<NflPlayerDto> results = jdbc.query(
                 """
-                                SELECT *
-                                FROM nfl_players
-                                WHERE active = true and position = ?
-                              
-                                """,
+                        SELECT *
+                        FROM nfl_players
+                        WHERE active = true and position = ?
+                        """,
                 NFL_PLAYER_MAPPER,
-                POS
+                position
         );
         return results;
-     }
+    }
 
-     /** Returns the player with the given UUID, or empty if not found. */
-     public Optional<NflPlayerDto> findById(UUID playerId) {
-         List<NflPlayerDto> results = jdbc.query(
-                 """
-                SELECT
-                  player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
-                  position, pos_category, active, status, height, weight, birthdate,
-                  experience, headshot_url
-                FROM nfl_players
-                WHERE player_id = ?
-                """,
+    public List<NflPlayerDto> getActiveByPosition(int page, int size, String position) {
+        int offset = page * size;
+        List<NflPlayerDto> results = jdbc.query(
+                """
+                        SELECT *
+                        FROM nfl_players
+                        WHERE active = true and position = ?
+                        LIMIT ? OFFSET ? 
+                        """,
+                NFL_PLAYER_MAPPER,
+                position,
+                size,
+                offset
+        );
+        return results;
+    }
+
+    /**
+     * Returns the player with the given UUID, or empty if not found.
+     */
+    public Optional<NflPlayerDto> findById(UUID playerId) {
+        List<NflPlayerDto> results = jdbc.query(
+                """
+                        SELECT
+                          player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
+                          position, pos_category, active, status, height, weight, birthdate,
+                          experience, headshot_url
+                        FROM nfl_players
+                        WHERE player_id = ?
+                        """,
                 NFL_PLAYER_MAPPER,
                 playerId
         );
 
         return results.stream().findFirst();
     }
-    /** Returns players whose full name exactly matches {@code fullName} (case-insensitive). */
+
+    /**
+     * Returns players whose full name exactly matches {@code fullName} (case-insensitive).
+     */
     public List<NflPlayerDto> findByName(String fullName) {
         return jdbc.query(
                 """
-                SELECT
-                  player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
-                  position, pos_category, active, status, height, weight, birthdate,
-                  experience, headshot_url
-                FROM nfl_players
-                WHERE full_name ILIKE ?
-                """,
+                        SELECT
+                          player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
+                          position, pos_category, active, status, height, weight, birthdate,
+                          experience, headshot_url
+                        FROM nfl_players
+                        WHERE full_name ILIKE ?
+                        """,
                 NFL_PLAYER_MAPPER,
                 fullName
         );
     }
-    /** Returns up to 50 players whose full name contains {@code query} (case-insensitive). */
+
+    /**
+     * Returns up to 50 players whose full name contains {@code query} (case-insensitive).
+     */
     public List<NflPlayerDto> searchByName(String query) {
         return jdbc.query(
                 """
-                SELECT
-                  player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
-                  position, pos_category, active, status, height, weight, birthdate,
-                  experience, headshot_url
-                FROM nfl_players
-                WHERE full_name ILIKE ?
-                ORDER BY full_name
-                LIMIT 50
-                """,
+                        SELECT
+                          player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
+                          position, pos_category, active, status, height, weight, birthdate,
+                          experience, headshot_url
+                        FROM nfl_players
+                        WHERE full_name ILIKE ?
+                        ORDER BY full_name
+                        LIMIT 50
+                        """,
                 NFL_PLAYER_MAPPER,
                 "%" + query + "%"
         );
