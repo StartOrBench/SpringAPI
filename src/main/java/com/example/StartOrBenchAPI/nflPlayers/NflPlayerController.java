@@ -2,6 +2,8 @@ package com.example.StartOrBenchAPI.nflPlayers;
 
 
 import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflPlayers.enums.NflPosition;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +22,52 @@ public class NflPlayerController {
     public NflPlayerController(NflPlayerRepository repo) {
         this.repo = repo;
     }
+
+    /**
+     * GET /players/getAllActive
+     * Returns list of all active players
+     */
+    @GetMapping("/getAllActive")
+    public ResponseEntity<List<NflPlayerDto>>getActivePlayers(){
+        try{
+            List<NflPlayerDto> players = repo.getActivePlayers();
+
+            if (players.isEmpty()){
+                return ResponseEntity.noContent().build();
+            }
+
+            return ResponseEntity.ok(players);
+
+        }
+        catch(DataAccessException e){
+            return ResponseEntity.internalServerError().build(); // 500 error
+        }
+    }
+
+    /**
+     * GET /players/getAllActive/{position}
+     * Returns list of all active players by position
+     */
+    @GetMapping("/getAllActive/{position}")
+    public ResponseEntity<List<NflPlayerDto>> getActiveByPosition(@PathVariable String position){
+        try{
+            NflPosition pos = NflPosition.valueOf(position.toUpperCase());
+
+            List<NflPlayerDto> players = repo.getActiveByPosition(pos.name());
+
+            if(players.isEmpty()){
+                return ResponseEntity.noContent().build();
+            }
+            return ResponseEntity.ok(players);
+        }
+        catch(IllegalArgumentException e){
+          return ResponseEntity.badRequest().build();
+        } catch(DataAccessException e){
+            return ResponseEntity.internalServerError().build(); // 500 error
+        }
+
+    }
+
 
     /**
      * GET /players/{playerId} — returns the player, or 404 if not found.

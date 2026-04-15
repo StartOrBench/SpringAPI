@@ -41,10 +41,36 @@ public class NflPlayerRepository {
                     rs.getString("headshot_url")
             );
 
-    /** Returns the player with the given UUID, or empty if not found. */
-    public Optional<NflPlayerDto> findById(UUID playerId) {
-        List<NflPlayerDto> results = jdbc.query(
+    /** Returns a list of all active nfl players */
+    public List<NflPlayerDto>getActivePlayers(){
+        return jdbc.query(
+                        """
+                                        SELECT *
+                                        FROM nfl_players
+                                        WHERE active = true
+                                        """,
+                                        NFL_PLAYER_MAPPER
+        );
+    }
+
+    public List<NflPlayerDto>getActiveByPosition(String POS){
+        List<NflPlayerDto> results =  jdbc.query(
                 """
+                                SELECT *
+                                FROM nfl_players
+                                WHERE active = true and position = ?
+                              
+                                """,
+                NFL_PLAYER_MAPPER,
+                POS
+        );
+        return results;
+     }
+
+     /** Returns the player with the given UUID, or empty if not found. */
+     public Optional<NflPlayerDto> findById(UUID playerId) {
+         List<NflPlayerDto> results = jdbc.query(
+                 """
                 SELECT
                   player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
                   position, pos_category, active, status, height, weight, birthdate,
