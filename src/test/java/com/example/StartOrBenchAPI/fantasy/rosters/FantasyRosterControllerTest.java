@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.userTeamsRosters;
+package com.example.StartOrBenchAPI.fantasy.rosters;
 
-import com.example.StartOrBenchAPI.userTeamsRosters.dto.UserTeamRoster;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -17,31 +17,29 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(UserTeamRosterController.class)
-class UserTeamRosterControllerTest {
+@WebMvcTest(FantasyRosterController.class)
+class FantasyRosterControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private UserTeamRosterRepository repo;
+    private FantasyRosterRepository repo;
 
     private static final UUID ROSTER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID   = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final OffsetDateTime NOW = OffsetDateTime.now();
 
-    private UserTeamRoster sampleEntry() {
-        return new UserTeamRoster(1, ROSTER_ID, PLAYER_ID, null, NOW, NOW);
+    private FantasyRosterDto sampleEntry() {
+        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW);
     }
-
-    // --- GET /rosters/{id} ---
 
     @Test
     void getById_found_returns200() throws Exception {
         when(repo.findById(1)).thenReturn(Optional.of(sampleEntry()));
 
-        mockMvc.perform(get("/rosters/1"))
+        mockMvc.perform(get("/fantasy/rosters/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.rosterId").value(ROSTER_ID.toString()))
@@ -52,17 +50,15 @@ class UserTeamRosterControllerTest {
     void getById_notFound_returns404() throws Exception {
         when(repo.findById(999)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/rosters/999"))
+        mockMvc.perform(get("/fantasy/rosters/999"))
                 .andExpect(status().isNotFound());
     }
-
-    // --- GET /rosters?rosterId={rosterId} ---
 
     @Test
     void getByRosterId_returnsEntries() throws Exception {
         when(repo.findByRosterId(ROSTER_ID)).thenReturn(List.of(sampleEntry()));
 
-        mockMvc.perform(get("/rosters").param("rosterId", ROSTER_ID.toString()))
+        mockMvc.perform(get("/fantasy/rosters").param("rosterId", ROSTER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].rosterId").value(ROSTER_ID.toString()));
@@ -72,18 +68,16 @@ class UserTeamRosterControllerTest {
     void getByRosterId_noEntries_returnsEmptyList() throws Exception {
         when(repo.findByRosterId(ROSTER_ID)).thenReturn(List.of());
 
-        mockMvc.perform(get("/rosters").param("rosterId", ROSTER_ID.toString()))
+        mockMvc.perform(get("/fantasy/rosters").param("rosterId", ROSTER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
     }
-
-    // --- GET /rosters?userId={userId} ---
 
     @Test
     void getByUserId_returnsAllRosterEntries() throws Exception {
         when(repo.findByUserId(USER_ID)).thenReturn(List.of(sampleEntry()));
 
-        mockMvc.perform(get("/rosters").param("userId", USER_ID.toString()))
+        mockMvc.perform(get("/fantasy/rosters").param("userId", USER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()));
@@ -93,7 +87,7 @@ class UserTeamRosterControllerTest {
     void getByUserId_noEntries_returnsEmptyList() throws Exception {
         when(repo.findByUserId(USER_ID)).thenReturn(List.of());
 
-        mockMvc.perform(get("/rosters").param("userId", USER_ID.toString()))
+        mockMvc.perform(get("/fantasy/rosters").param("userId", USER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
     }

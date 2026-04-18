@@ -1,10 +1,10 @@
-package com.example.StartOrBenchAPI.sobUsers.dto;
+package com.example.StartOrBenchAPI.Users.dto;
 
 
 /**
  * Request body for registering a new user.
  */
-public record CreateSobUserRequest(
+public record CreateUserRequest(
         String username,
         String email,
         String firstName,

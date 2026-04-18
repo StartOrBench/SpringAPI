@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.userTeamsRosters;
+package com.example.StartOrBenchAPI.fantasy.rosters;
 
-import com.example.StartOrBenchAPI.userTeamsRosters.dto.UserTeamRoster;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,12 +19,12 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class UserTeamRosterRepositoryTest {
+class FantasyRosterRepositoryTest {
 
     @Mock
     private JdbcTemplate jdbc;
 
-    private UserTeamRosterRepository repo;
+    private FantasyRosterRepository repo;
 
     private static final UUID ROSTER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID   = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -33,21 +33,19 @@ class UserTeamRosterRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        repo = new UserTeamRosterRepository(jdbc);
+        repo = new FantasyRosterRepository(jdbc);
     }
 
-    private UserTeamRoster sampleEntry() {
-        return new UserTeamRoster(1, ROSTER_ID, PLAYER_ID, null, NOW, NOW);
+    private FantasyRosterDto sampleEntry() {
+        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW);
     }
-
-    // --- findById ---
 
     @Test
     void findById_found_returnsEntry() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(1)))
                 .thenReturn(List.of(sampleEntry()));
 
-        Optional<UserTeamRoster> result = repo.findById(1);
+        Optional<FantasyRosterDto> result = repo.findById(1);
 
         assertThat(result).isPresent();
         assertThat(result.get().id()).isEqualTo(1);
@@ -60,19 +58,17 @@ class UserTeamRosterRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(999)))
                 .thenReturn(List.of());
 
-        Optional<UserTeamRoster> result = repo.findById(999);
+        Optional<FantasyRosterDto> result = repo.findById(999);
 
         assertThat(result).isEmpty();
     }
-
-    // --- findByRosterId ---
 
     @Test
     void findByRosterId_returnsEntries() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(ROSTER_ID)))
                 .thenReturn(List.of(sampleEntry()));
 
-        List<UserTeamRoster> results = repo.findByRosterId(ROSTER_ID);
+        List<FantasyRosterDto> results = repo.findByRosterId(ROSTER_ID);
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).rosterId()).isEqualTo(ROSTER_ID);
@@ -83,19 +79,17 @@ class UserTeamRosterRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(ROSTER_ID)))
                 .thenReturn(List.of());
 
-        List<UserTeamRoster> results = repo.findByRosterId(ROSTER_ID);
+        List<FantasyRosterDto> results = repo.findByRosterId(ROSTER_ID);
 
         assertThat(results).isEmpty();
     }
-
-    // --- findByUserId ---
 
     @Test
     void findByUserId_returnsAllEntriesAcrossTeams() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID)))
                 .thenReturn(List.of(sampleEntry()));
 
-        List<UserTeamRoster> results = repo.findByUserId(USER_ID);
+        List<FantasyRosterDto> results = repo.findByUserId(USER_ID);
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).playerId()).isEqualTo(PLAYER_ID);
@@ -106,7 +100,7 @@ class UserTeamRosterRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID)))
                 .thenReturn(List.of());
 
-        List<UserTeamRoster> results = repo.findByUserId(USER_ID);
+        List<FantasyRosterDto> results = repo.findByUserId(USER_ID);
 
         assertThat(results).isEmpty();
     }

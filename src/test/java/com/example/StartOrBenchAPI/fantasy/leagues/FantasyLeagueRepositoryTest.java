@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.fantasyLeagues;
+package com.example.StartOrBenchAPI.fantasy.leagues;
 
-import com.example.StartOrBenchAPI.fantasyLeagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

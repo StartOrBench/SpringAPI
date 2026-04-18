@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.sobUsers.dto;
+package com.example.StartOrBenchAPI.Users.dto;
 
 import java.sql.Timestamp;
 import java.util.UUID;
@@ -6,8 +6,8 @@ import java.util.UUID;
 /**
  * Represents a user returned from the database.
  */
-public record SobUser (
-        UUID userId,
+public record User(
+        UUID Id,
         String email,
         String firstName,
         String lastName,

@@ -1,9 +1,9 @@
-package com.example.StartOrBenchAPI.sobUsers;
+package com.example.StartOrBenchAPI.Users;
 
 
-import com.example.StartOrBenchAPI.sobUsers.dto.CreateSobUserRequest;
-import com.example.StartOrBenchAPI.sobUsers.dto.LoginRequest;
-import com.example.StartOrBenchAPI.sobUsers.dto.SobUser;
+import com.example.StartOrBenchAPI.Users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.Users.dto.LoginRequest;
+import com.example.StartOrBenchAPI.Users.dto.User;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("")
-public class SobUserController {
-    private final SobUserRepository repo;
+public class UserController {
+    private final UserRepository repo;
 
-    public SobUserController(SobUserRepository repo){
+    public UserController(UserRepository repo){
         this.repo = repo;
     }
 
@@ -24,7 +24,7 @@ public class SobUserController {
      * Returns 200 with the user on success, or 500 if credentials don't match.
      */
     @PostMapping("/login")
-    public ResponseEntity<SobUser> login(@RequestBody LoginRequest body){
+    public ResponseEntity<User> login(@RequestBody LoginRequest body){
         String login = body.login();
         String password =  body.password();
         return repo.findByLoginAndPassword(login, password)
@@ -37,7 +37,7 @@ public class SobUserController {
      * Returns 409 if the username or email is already taken, or 401 if the insert fails.
      */
     @PostMapping("/register")
-    public ResponseEntity<SobUser>register(@RequestBody CreateSobUserRequest body){
+    public ResponseEntity<User>register(@RequestBody CreateUserRequest body){
         if (repo.existsByUsernameOrEmail(body.username(), body.email())) {
             return ResponseEntity.status(409).build();
         }

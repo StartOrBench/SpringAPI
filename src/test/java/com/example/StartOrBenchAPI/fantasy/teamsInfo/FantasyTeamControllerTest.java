@@ -1,13 +1,14 @@
-package com.example.StartOrBenchAPI.sobUserTeams;
+package com.example.StartOrBenchAPI.fantasy.teamsInfo;
 
-import com.example.StartOrBenchAPI.sobUserTeams.dto.SobUserTeam;
+import com.example.StartOrBenchAPI.fantasy.teamsInfo.dto.FantasyTeamInfoDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.OffsetDateTime;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,34 +18,33 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(SobUserTeamController.class)
-class SobUserTeamControllerTest {
+@WebMvcTest(FantasyTeamController.class)
+class FantasyTeamControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private SobUserTeamRepository repo;
+    private FantasyTeamRepository repo;
 
     private static final UUID TEAM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
-    private static final OffsetDateTime NOW = OffsetDateTime.now();
+    private static final Timestamp NOW = Timestamp.from(Instant.now());
 
-    private SobUserTeam sampleTeam() {
-        return new SobUserTeam(TEAM_ID, USER_ID, 42L, NOW, NOW);
+    private FantasyTeamInfoDto sampleTeam() {
+        return new FantasyTeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John", NOW, NOW);
     }
-
-    // --- GET /user-teams/{userTeamId} ---
 
     @Test
     void getById_found_returns200() throws Exception {
         when(repo.findById(TEAM_ID)).thenReturn(Optional.of(sampleTeam()));
 
-        mockMvc.perform(get("/user-teams/" + TEAM_ID))
+        mockMvc.perform(get("/fantasy/teams/" + TEAM_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userTeamId").value(TEAM_ID.toString()))
-                .andExpect(jsonPath("$.sobUserId").value(USER_ID.toString()))
-                .andExpect(jsonPath("$.leagueId").value(42));
+                .andExpect(jsonPath("$.userId").value(USER_ID.toString()))
+                .andExpect(jsonPath("$.leagueId").value(42))
+                .andExpect(jsonPath("$.teamName").value("My Team"));
     }
 
     @Test
@@ -52,23 +52,21 @@ class SobUserTeamControllerTest {
         UUID unknown = UUID.fromString("00000000-0000-0000-0000-000000000099");
         when(repo.findById(unknown)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/user-teams/" + unknown))
+        mockMvc.perform(get("/fantasy/teams/" + unknown))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void getById_invalidUuid_returns400() throws Exception {
-        mockMvc.perform(get("/user-teams/not-a-uuid"))
+        mockMvc.perform(get("/fantasy/teams/not-a-uuid"))
                 .andExpect(status().isBadRequest());
     }
-
-    // --- GET /user-teams?userId={userId} ---
 
     @Test
     void getByUserId_returnsTeams() throws Exception {
         when(repo.findByUserId(USER_ID)).thenReturn(List.of(sampleTeam()));
 
-        mockMvc.perform(get("/user-teams").param("userId", USER_ID.toString()))
+        mockMvc.perform(get("/fantasy/teams").param("userId", USER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].userTeamId").value(TEAM_ID.toString()))
                 .andExpect(jsonPath("$[0].leagueId").value(42));
@@ -78,7 +76,7 @@ class SobUserTeamControllerTest {
     void getByUserId_noTeams_returnsEmptyList() throws Exception {
         when(repo.findByUserId(USER_ID)).thenReturn(List.of());
 
-        mockMvc.perform(get("/user-teams").param("userId", USER_ID.toString()))
+        mockMvc.perform(get("/fantasy/teams").param("userId", USER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
     }

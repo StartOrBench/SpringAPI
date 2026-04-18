@@ -1,8 +1,8 @@
-package com.example.StartOrBenchAPI.sobUsers;
+package com.example.StartOrBenchAPI.Users;
 
 
-import com.example.StartOrBenchAPI.sobUsers.dto.CreateSobUserRequest;
-import com.example.StartOrBenchAPI.sobUsers.dto.SobUser;
+import com.example.StartOrBenchAPI.Users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.Users.dto.User;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -12,15 +12,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public class SobUserRepository {
+public class UserRepository {
     private final JdbcTemplate jdbc;
 
-    public SobUserRepository(JdbcTemplate jdbc){
+    public UserRepository(JdbcTemplate jdbc){
         this.jdbc = jdbc;
     }
 
-    private static final RowMapper<SobUser> SOB_USER_MAPPER = (rs, rowNum) ->
-            new SobUser(
+    private static final RowMapper<User> USER_MAPPER = (rs, rowNum) ->
+            new User(
                     (UUID)rs.getObject("user_id"),
                     rs.getString("email"),
                     rs.getString("first_name"),
@@ -32,10 +32,10 @@ public class SobUserRepository {
             );
 
     /** Returns the user matching the given username or email and password, or empty if not found. */
-    public Optional<SobUser> findByLoginAndPassword(String login, String password){
-        List<SobUser> results = jdbc.query(
+    public Optional<User> findByLoginAndPassword(String login, String password){
+        List<User> results = jdbc.query(
                 "SELECT * FROM sob_users  WHERE (username = ? OR email = ?) AND password = ?",
-                SOB_USER_MAPPER,
+                USER_MAPPER,
                 login,
                 login,
                 password
@@ -44,7 +44,7 @@ public class SobUserRepository {
     }
 
     /** Inserts a new user and returns the created record, or empty if the insert fails. */
-    public Optional<SobUser> createUser(CreateSobUserRequest request){
+    public Optional<User> createUser(CreateUserRequest request){
         try{
             jdbc.update(
                     "INSERT INTO sob_users (username, email, first_name, last_name, password) VALUES (?, ?, ?, ?, ?)",
@@ -59,9 +59,9 @@ public class SobUserRepository {
 
     /** Returns true if a user with the given username or email already exists. */
     public boolean existsByUsernameOrEmail(String username, String email) {
-        List<SobUser> results = jdbc.query(
+        List<User> results = jdbc.query(
                 "SELECT * FROM sob_users WHERE username = ? OR email = ?",
-                SOB_USER_MAPPER,
+                USER_MAPPER,
                 username, email
         );
         return !results.isEmpty();

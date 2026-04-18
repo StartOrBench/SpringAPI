@@ -1,6 +1,8 @@
 package com.example.StartOrBenchAPI.sobUsers;
 
-import com.example.StartOrBenchAPI.sobUsers.dto.SobUser;
+import com.example.StartOrBenchAPI.Users.UserController;
+import com.example.StartOrBenchAPI.Users.UserRepository;
+import com.example.StartOrBenchAPI.Users.dto.SobUser;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,14 +21,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(SobUserController.class)
-class SobUserControllerTest {
+@WebMvcTest(UserController.class)
+class UserControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private SobUserRepository repo;
+    private UserRepository repo;
 
     private static final Timestamp NOW = Timestamp.from(Instant.now());
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");

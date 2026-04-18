@@ -64,7 +64,7 @@ public class NflPlayerRepository {
     }
 
     /**
-     * Returns a list of all active nfl players by position
+     * Returns active players by position ( all )
      */
     public List<NflPlayerDto> getActiveByPosition(String position) {
         List<NflPlayerDto> results = jdbc.query(
@@ -79,7 +79,14 @@ public class NflPlayerRepository {
         return results;
     }
 
+    /**
+     * Returns active players by position, paginated.
+     * Page is zero-indexed. Size is capped at 100.
+     */
     public List<NflPlayerDto> getActiveByPosition(int page, int size, String position) {
+        if (page < 0) throw new IllegalArgumentException("Page must be >= 0");
+        if (size <= 0 || size > 100) throw new IllegalArgumentException("Size must be between 1 and 100");
+
         int offset = page * size;
         List<NflPlayerDto> results = jdbc.query(
                 """
@@ -103,9 +110,7 @@ public class NflPlayerRepository {
         List<NflPlayerDto> results = jdbc.query(
                 """
                         SELECT
-                          player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
-                          position, pos_category, active, status, height, weight, birthdate,
-                          experience, headshot_url
+                        SELECT *
                         FROM nfl_players
                         WHERE player_id = ?
                         """,

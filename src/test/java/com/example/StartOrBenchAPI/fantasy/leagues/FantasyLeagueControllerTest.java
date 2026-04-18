@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.fantasyLeagues;
+package com.example.StartOrBenchAPI.fantasy.leagues;
 
-import com.example.StartOrBenchAPI.fantasyLeagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -35,7 +35,7 @@ class FantasyLeagueControllerTest {
     void getById_found_returns200() throws Exception {
         when(repo.findById(1)).thenReturn(Optional.of(sampleLeague()));
 
-        mockMvc.perform(get("/leagues/1"))
+        mockMvc.perform(get("/fantasy/leagues/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.leagueId").value(1))
                 .andExpect(jsonPath("$.leagueName").value("Test League"))
@@ -48,7 +48,7 @@ class FantasyLeagueControllerTest {
     void getById_notFound_returns404() throws Exception {
         when(repo.findById(99)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/leagues/99"))
+        mockMvc.perform(get("/fantasy/leagues/99"))
                 .andExpect(status().isNotFound());
     }
 }

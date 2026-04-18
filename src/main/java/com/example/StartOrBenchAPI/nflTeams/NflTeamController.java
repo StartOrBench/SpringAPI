@@ -20,7 +20,6 @@ public class NflTeamController {
         this.repo = repo;
     }
 
-
     /**
      * GET /teams/{teamKey} — returns the team, or 404 if not found.
      * {@code teamKey} is uppercased before lookup (e.g. "kc" → "KC").

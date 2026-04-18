@@ -28,68 +28,73 @@ public class NflPlayerController {
      * Returns list of all active players
      */
     @GetMapping("/getAllActive")
-    public ResponseEntity<List<NflPlayerDto>>getActivePlayers(){
-        try{
+    public ResponseEntity<List<NflPlayerDto>> getActivePlayers() {
+        try {
             List<NflPlayerDto> players = repo.getActivePlayers();
 
-            if (players.isEmpty()){
+            if (players.isEmpty()) {
                 return ResponseEntity.noContent().build();
             }
 
             return ResponseEntity.ok(players);
 
-        }
-        catch(DataAccessException e){
+        } catch (DataAccessException e) {
             return ResponseEntity.internalServerError().build(); // 500 error
         }
     }
 
+    /**
+     * GET /players/getAllActive/{position}?page={page}&size={size}
+     * Returns a paginated list of active NFL players filtered by position.
+     *
+     * @param position NFL position (e.g. WR, QB, RB) — case insensitive
+     * @param page     Zero-indexed page number (default: 0)
+     * @param size     Number of results per page (default: 25)
+     * @return 200 with player list, 204 if no results, 400 if position is invalid, 500 on DB error
+     */
     @GetMapping("/getAllActive/{position}")
-    public ResponseEntity<List<NflPlayerDto>>getActiveByPosition(
+    public ResponseEntity<List<NflPlayerDto>> getActiveByPosition(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "25")int size,
-            @PathVariable String position){
+            @RequestParam(defaultValue = "25") int size,
+            @PathVariable String position) {
 
-        try{
+        try {
             NflPosition pos = NflPosition.valueOf(position.toUpperCase());
 
             List<NflPlayerDto> players = repo.getActiveByPosition(page, size, pos.name());
 
-            if(players.isEmpty()){
+            if (players.isEmpty()) {
                 return ResponseEntity.noContent().build();
             }
             return ResponseEntity.ok(players);
 
-        }catch(IllegalArgumentException e){
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
-        }
-        catch(DataAccessException e){
+        } catch (DataAccessException e) {
             return ResponseEntity.internalServerError().build();
         }
     }
 
     /**
-     * GET /players/getAllActive/{position}
+     * GET /players/getAllActive/{position}/all
      * Returns list of all active players by position
      */
     @GetMapping("/getAllActive/{position}/all")
-    public ResponseEntity<List<NflPlayerDto>> getActiveByPosition(@PathVariable String position){
-        try{
+    public ResponseEntity<List<NflPlayerDto>> getActiveByPosition(@PathVariable String position) {
+        try {
             NflPosition pos = NflPosition.valueOf(position.toUpperCase());
 
             List<NflPlayerDto> players = repo.getActiveByPosition(pos.name());
 
-            if(players.isEmpty()){
+            if (players.isEmpty()) {
                 return ResponseEntity.noContent().build();
             }
             return ResponseEntity.ok(players);
-        }
-        catch(IllegalArgumentException e){
-          return ResponseEntity.badRequest().build();
-        } catch(DataAccessException e){
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (DataAccessException e) {
             return ResponseEntity.internalServerError().build(); // 500 error
         }
-
     }
 
     /**

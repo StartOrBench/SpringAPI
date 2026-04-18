@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.sobUsers.dto;
+package com.example.StartOrBenchAPI.Users.dto;
 
 /**
  * Request body for logging in. {@code login} accepts either a username or email.

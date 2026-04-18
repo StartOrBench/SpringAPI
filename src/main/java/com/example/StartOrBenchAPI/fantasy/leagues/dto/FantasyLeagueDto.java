@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.fantasyLeagues.dto;
+package com.example.StartOrBenchAPI.fantasy.leagues.dto;
 
 import java.sql.Timestamp;
 
