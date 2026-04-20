@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.nflPlayers.dto;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -8,5 +9,9 @@ import java.util.UUID;
 public record NflPlayerSummaryDto(
         UUID id,
         String name,
-        String Position
+        String Position,
+        BigDecimal avgFantasyPoints,
+        BigDecimal previousWeekPoints,
+        Integer totalFantasyPoints,
+        BigDecimal projectedPoints
 ) {}
