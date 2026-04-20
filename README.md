@@ -72,7 +72,10 @@ springapi/
 ---
 
 ## API Endpoints
+Best way to look at the endpoints is via the swagger documentation at
 
+
+http://localhost:8080/swagger-ui/index.html#/
 
 | Method | Endpoint | Description | Auth Required |
 |---|---|---|---|
