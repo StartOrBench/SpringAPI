@@ -36,7 +36,6 @@ public class NflPlayerRepository {
     private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
             new NflPlayerDto(
                     (UUID) rs.getObject("player_id"),
-                    (Integer) rs.getObject("sleeper_id"),
                     rs.getString("team_key"),
                     (Integer) rs.getObject("number"),
                     rs.getString("first_name"),
