@@ -1,9 +1,9 @@
-package com.example.StartOrBenchAPI.Users;
+package com.example.StartOrBenchAPI.users;
 
 
-import com.example.StartOrBenchAPI.Users.dto.CreateUserRequest;
-import com.example.StartOrBenchAPI.Users.dto.LoginRequest;
-import com.example.StartOrBenchAPI.Users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.users.dto.LoginRequest;
+import com.example.StartOrBenchAPI.users.dto.User;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

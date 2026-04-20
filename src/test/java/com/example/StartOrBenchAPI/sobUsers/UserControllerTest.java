@@ -1,8 +1,8 @@
 package com.example.StartOrBenchAPI.sobUsers;
 
-import com.example.StartOrBenchAPI.Users.UserController;
-import com.example.StartOrBenchAPI.Users.UserRepository;
-import com.example.StartOrBenchAPI.Users.dto.SobUser;
+import com.example.StartOrBenchAPI.users.UserController;
+import com.example.StartOrBenchAPI.users.UserRepository;
+import com.example.StartOrBenchAPI.users.dto.SobUser;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

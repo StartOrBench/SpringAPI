@@ -1,8 +1,8 @@
-package com.example.StartOrBenchAPI.Users;
+package com.example.StartOrBenchAPI.users;
 
 
-import com.example.StartOrBenchAPI.Users.dto.CreateUserRequest;
-import com.example.StartOrBenchAPI.Users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.users.dto.User;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;

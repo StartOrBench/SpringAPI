@@ -1,8 +1,8 @@
 package com.example.StartOrBenchAPI.sobUsers;
 
-import com.example.StartOrBenchAPI.Users.UserRepository;
-import com.example.StartOrBenchAPI.Users.dto.CreateUserRequest;
-import com.example.StartOrBenchAPI.Users.dto.User;
+import com.example.StartOrBenchAPI.users.UserRepository;
+import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.users.dto.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.Users.dto;
+package com.example.StartOrBenchAPI.users.dto;
 
 import java.sql.Timestamp;
 import java.util.UUID;
