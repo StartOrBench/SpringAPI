@@ -114,7 +114,7 @@ public class NflTeamRepository {
                           AND p.position = ?
                         GROUP BY p.player_id, p.full_name, p.position, ps.proj_points, pw.fantasy_points
                         ORDER BY p.full_name
-                        """, NFL_PLAYER_SUMMARY_MAPPER, teamKey, position
+                        """, NFL_PLAYER_SUMMARY_MAPPER, teamKey, position.toString()
         );
     }
 
