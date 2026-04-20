@@ -2,10 +2,10 @@ package com.example.StartOrBenchAPI.sobUsers;
 
 import com.example.StartOrBenchAPI.users.UserController;
 import com.example.StartOrBenchAPI.users.UserRepository;
-import com.example.StartOrBenchAPI.users.dto.SobUser;
+import com.example.StartOrBenchAPI.users.dto.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,8 +33,8 @@ class UserControllerTest {
     private static final Timestamp NOW = Timestamp.from(Instant.now());
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    private SobUser sampleUser() {
-        return new SobUser(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
+    private User sampleUser() {
+        return new User(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
     }
 
     // --- /login ---
