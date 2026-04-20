@@ -47,13 +47,13 @@ public class NflTeamRepository {
 
     private static final RowMapper<NflPlayerSummaryDto> NFL_PLAYER_SUMMARY_MAPPER = (rs, rowNum) ->
             new NflPlayerSummaryDto(
-                    UUID.fromString(rs.getString("id")),
-                    rs.getString("name"),
+                    UUID.fromString(rs.getString("player_id")),
+                    rs.getString("full_name"),
                     rs.getString("position"),
                     rs.getBigDecimal("avg_fantasy_points"),
-                    rs.getBigDecimal("previous_week_points"),
-                    rs.getInt("total_fantasy_points"),
-                    rs.getBigDecimal("projected_points")
+                    rs.getBigDecimal("total_fantasy_points"),
+                    rs.getBigDecimal("projected_fantasy_points"),
+                    rs.getBigDecimal("prev_week_fantasy_points")
             );
 
     public Optional<NflTeamDto> findByTeamKey(String teamKey) {
@@ -76,10 +76,10 @@ public class NflTeamRepository {
         return results.stream().findFirst();
     }
 
-    public List<NflPlayerSummaryDto> getNflRosterPositionStatsSummary(String teamkey, NflPosition position) {
+    public List<NflPlayerSummaryDto> getNflRosterPositionStatsSummary(String teamKey, NflPosition position) {
         return jdbc.query(
                 """
-                                             WITH current_season AS (
+                        WITH current_season AS (
                             SELECT MAX(season) AS season FROM nfl_player_weekly_stats
                         ),
                         prev_week AS (
@@ -114,7 +114,7 @@ public class NflTeamRepository {
                           AND p.position = ?
                         GROUP BY p.player_id, p.full_name, p.position, ps.proj_points, pw.fantasy_points
                         ORDER BY p.full_name
-                        """, NFL_PLAYER_SUMMARY_MAPPER, teamkey, position
+                        """, NFL_PLAYER_SUMMARY_MAPPER, teamKey, position
         );
     }
 

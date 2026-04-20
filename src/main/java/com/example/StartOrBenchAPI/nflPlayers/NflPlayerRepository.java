@@ -29,7 +29,7 @@ public class NflPlayerRepository {
                     rs.getString("position"),
                     rs.getBigDecimal("avg_fantasy_points"),
                     rs.getBigDecimal("previous_week_points"),
-                    rs.getInt("total_fantasy_points"),
+                    rs.getBigDecimal("total_fantasy_points"),
                     rs.getBigDecimal("projected_points")
             );
 
