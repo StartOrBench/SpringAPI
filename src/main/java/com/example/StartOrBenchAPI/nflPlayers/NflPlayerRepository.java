@@ -26,7 +26,11 @@ public class NflPlayerRepository {
             new NflPlayerSummaryDto(
                     UUID.fromString(rs.getString("id")),
                     rs.getString("name"),
-                    rs.getString("position")
+                    rs.getString("position"),
+                    rs.getBigDecimal("avg_fantasy_points"),
+                    rs.getBigDecimal("previous_week_points"),
+                    rs.getInt("total_fantasy_points"),
+                    rs.getBigDecimal("projected_points")
             );
 
     private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
@@ -106,15 +110,44 @@ public class NflPlayerRepository {
     /**
      * Returns the player with the given UUID, or empty if not found.
      */
-    public Optional<NflPlayerDto> findById(UUID playerId) {
-        List<NflPlayerDto> results = jdbc.query(
+    public Optional<NflPlayerSummaryDto> findById(UUID playerId) {
+        List<NflPlayerSummaryDto> results = jdbc.query(
                 """
-                        SELECT
-                        SELECT *
-                        FROM nfl_players
-                        WHERE player_id = ?
+                         WITH current_season AS (
+                              SELECT MAX(season) AS season FROM nfl_player_weekly_stats
+                          ),
+                          prev_week AS (
+                              SELECT MAX(week) AS week FROM nfl_player_weekly_stats
+                              WHERE season = (SELECT season FROM current_season)
+                          ),
+                          latest_projection AS (
+                              SELECT MAX(week) AS week FROM nfl_player_projected_stats
+                              WHERE season = (SELECT season FROM current_season)
+                          )
+                          SELECT
+                              p.player_id,
+                              p.full_name,
+                              p.position,
+                              ROUND(AVG(w.fantasy_points), 2)  AS avg_fantasy_points,
+                              ROUND(SUM(w.fantasy_points), 2)  AS total_fantasy_points,
+                              ps.proj_points                   AS projected_fantasy_points,
+                              pw.fantasy_points                AS prev_week_fantasy_points
+                          FROM nfl_players p
+                          JOIN nfl_player_weekly_stats w
+                              ON p.player_id = w.player_id
+                              AND w.season = (SELECT season FROM current_season)
+                          LEFT JOIN nfl_player_projected_stats ps
+                              ON p.player_id = ps.player_id
+                              AND ps.season = (SELECT season FROM current_season)
+                              AND ps.week   = (SELECT week FROM latest_projection)
+                          LEFT JOIN nfl_player_weekly_stats pw
+                              ON p.player_id = pw.player_id
+                              AND pw.season = (SELECT season FROM current_season)
+                              AND pw.week   = (SELECT week FROM prev_week)
+                          WHERE p.player_id = ?
+                          GROUP BY p.player_id, p.full_name, p.position, ps.proj_points, pw.fantasy_points
                         """,
-                NFL_PLAYER_MAPPER,
+                NFL_PLAYER_SUMMARY_MAPPER,
                 playerId
         );
 
@@ -142,19 +175,46 @@ public class NflPlayerRepository {
     /**
      * Returns up to 50 players whose full name contains {@code query} (case-insensitive).
      */
-    public List<NflPlayerDto> searchByName(String query) {
+    public List<NflPlayerSummaryDto> searchByName(String query) {
         return jdbc.query(
                 """
-                        SELECT
-                          player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
-                          position, pos_category, active, status, height, weight, birthdate,
-                          experience, headshot_url
-                        FROM nfl_players
-                        WHERE full_name ILIKE ?
-                        ORDER BY full_name
-                        LIMIT 50
+                        WITH current_season AS (
+                              SELECT MAX(season) AS season FROM nfl_player_weekly_stats
+                          ),
+                          prev_week AS (
+                              SELECT MAX(week) AS week FROM nfl_player_weekly_stats
+                              WHERE season = (SELECT season FROM current_season)
+                          ),
+                          latest_projection AS (
+                              SELECT MAX(week) AS week FROM nfl_player_projected_stats
+                              WHERE season = (SELECT season FROM current_season)
+                          )
+                          SELECT
+                              p.player_id,
+                              p.full_name,
+                              p.position,
+                              ROUND(AVG(w.fantasy_points), 2)  AS avg_fantasy_points,
+                              ROUND(SUM(w.fantasy_points), 2)  AS total_fantasy_points,
+                              ps.proj_points                   AS projected_fantasy_points,
+                              pw.fantasy_points                AS prev_week_fantasy_points
+                          FROM nfl_players p
+                          JOIN nfl_player_weekly_stats w
+                              ON p.player_id = w.player_id
+                              AND w.season = (SELECT season FROM current_season)
+                          LEFT JOIN nfl_player_projected_stats ps
+                              ON p.player_id = ps.player_id
+                              AND ps.season = (SELECT season FROM current_season)
+                              AND ps.week   = (SELECT week FROM latest_projection)
+                          LEFT JOIN nfl_player_weekly_stats pw
+                              ON p.player_id = pw.player_id
+                              AND pw.season = (SELECT season FROM current_season)
+                              AND pw.week   = (SELECT week FROM prev_week)
+                          WHERE p.full_name ILIKE ?
+                          GROUP BY p.player_id, p.full_name, p.position, ps.proj_points, pw.fantasy_points
+                          ORDER BY p.full_name
+                          LIMIT 50
                         """,
-                NFL_PLAYER_MAPPER,
+                NFL_PLAYER_SUMMARY_MAPPER,
                 "%" + query + "%"
         );
     }

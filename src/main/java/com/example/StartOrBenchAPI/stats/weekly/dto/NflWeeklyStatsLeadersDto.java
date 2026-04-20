@@ -1,10 +1,14 @@
 package com.example.StartOrBenchAPI.stats.weekly.dto;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 public record NflWeeklyStatsLeadersDto(
-        String full_name,
+        UUID id,
+        String fullName,
         String position,
         String team,
-        BigDecimal fantasy_points_ppr
+        BigDecimal projectedPoints,
+        int totalFantasyPoints,
+        BigDecimal previousWeekPoints
 ) {}

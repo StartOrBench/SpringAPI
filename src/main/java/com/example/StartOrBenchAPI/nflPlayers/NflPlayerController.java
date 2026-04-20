@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.nflPlayers;
 
 
 import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerSummaryDto;
 import com.example.StartOrBenchAPI.nflPlayers.enums.NflPosition;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
@@ -102,7 +103,7 @@ public class NflPlayerController {
      * Returns 400 automatically if the UUID format is invalid.
      */
     @GetMapping("/{playerId}")
-    public ResponseEntity<NflPlayerDto> getById(@PathVariable UUID playerId) {
+    public ResponseEntity<NflPlayerSummaryDto> getById(@PathVariable UUID playerId) {
         return repo.findById(playerId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -113,7 +114,7 @@ public class NflPlayerController {
      * Always returns 200, with an empty list if no matches are found.
      */
     @GetMapping(params = "name")
-    public List<NflPlayerDto> search(@RequestParam String name) {
+    public List<NflPlayerSummaryDto> search(@RequestParam String name) {
         return repo.searchByName(name); // ideally ILIKE %name%
     }
 }

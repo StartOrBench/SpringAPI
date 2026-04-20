@@ -1,11 +1,16 @@
 package com.example.StartOrBenchAPI.nflTeams;
 
+import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerSummaryDto;
+import com.example.StartOrBenchAPI.nflPlayers.enums.NflPosition;
 import com.example.StartOrBenchAPI.nflTeams.dto.NflTeamDto;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * Handles HTTP requests for NFL team data.
@@ -30,5 +35,39 @@ public class NflTeamController {
         return repo.findByTeamKey(teamKey.toUpperCase())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{teamKey}/roster")
+    public ResponseEntity<List<NflPlayerSummaryDto>> getNflRosterByTeamKey(@PathVariable String teamkey){
+        try {
+            List<NflPlayerSummaryDto> players = repo.getNflRosterStatsSummary(teamkey);
+
+            if (players.isEmpty()) {
+                return ResponseEntity.noContent().build();
+            }
+            return ResponseEntity.ok(players);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (DataAccessException e) {
+            return ResponseEntity.internalServerError().build(); // 500 error
+        }
+    }
+
+    @GetMapping("/{teamkey}/{position}")
+    public ResponseEntity<List<NflPlayerSummaryDto>> getNflPositionRoster(@PathVariable String teamkey, @PathVariable String position){
+        try {
+            NflPosition pos = NflPosition.valueOf(position.toUpperCase());
+
+            List<NflPlayerSummaryDto> players = repo.getNflRosterPositionStatsSummary(teamkey, pos);
+
+            if (players.isEmpty()) {
+                return ResponseEntity.noContent().build();
+            }
+            return ResponseEntity.ok(players);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (DataAccessException e) {
+            return ResponseEntity.internalServerError().build(); // 500 error
+        }
     }
 }
