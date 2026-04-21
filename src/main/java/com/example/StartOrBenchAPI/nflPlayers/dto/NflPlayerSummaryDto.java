@@ -11,7 +11,7 @@ public record NflPlayerSummaryDto(
         String name,
         String Position,
         BigDecimal avgFantasyPoints,
-        BigDecimal previousWeekPoints,
-        Integer totalFantasyPoints,
-        BigDecimal projectedPoints
+        BigDecimal totalFantasyPoints,
+        BigDecimal projectedPoints,
+        BigDecimal previousWeekPoints
 ) {}

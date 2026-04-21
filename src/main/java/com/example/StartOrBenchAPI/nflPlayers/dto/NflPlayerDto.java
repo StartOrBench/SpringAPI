@@ -8,7 +8,6 @@ import java.util.UUID;
  */
 public record NflPlayerDto(
         UUID playerId,
-        Integer sleeperId,
         String teamKey,
         Integer number,
         String firstName,

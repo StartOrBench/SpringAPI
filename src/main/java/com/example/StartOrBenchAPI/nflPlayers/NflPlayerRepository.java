@@ -24,19 +24,18 @@ public class NflPlayerRepository {
 
     private static final RowMapper<NflPlayerSummaryDto> NFL_PLAYER_SUMMARY_MAPPER = (rs, rowNum) ->
             new NflPlayerSummaryDto(
-                    UUID.fromString(rs.getString("id")),
-                    rs.getString("name"),
+                    UUID.fromString(rs.getString("player_id")),
+                    rs.getString("full_name"),
                     rs.getString("position"),
                     rs.getBigDecimal("avg_fantasy_points"),
-                    rs.getBigDecimal("previous_week_points"),
-                    rs.getInt("total_fantasy_points"),
-                    rs.getBigDecimal("projected_points")
+                    rs.getBigDecimal("total_fantasy_points"),
+                    rs.getBigDecimal("projected_fantasy_points"),
+                    rs.getBigDecimal("prev_week_fantasy_points")
             );
 
     private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
             new NflPlayerDto(
                     (UUID) rs.getObject("player_id"),
-                    (Integer) rs.getObject("sleeper_id"),
                     rs.getString("team_key"),
                     (Integer) rs.getObject("number"),
                     rs.getString("first_name"),
