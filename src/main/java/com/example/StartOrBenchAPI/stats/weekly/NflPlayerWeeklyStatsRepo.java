@@ -22,10 +22,9 @@ public class NflPlayerWeeklyStatsRepo {
                    rs.getString("full_name"),
                    rs.getString("position"),
                    rs.getString("team"),
-                   rs.getBigDecimal("projected_points"),
+                   rs.getBigDecimal("fantasy_points"),
                    rs.getInt("total_fantasy_points"),
-                   rs.getBigDecimal("previous_week_points")
-
+                   rs.getBigDecimal("prev_week_fantasy_points")
            );
 
     // top 5 performers for a week
@@ -50,6 +49,7 @@ public class NflPlayerWeeklyStatsRepo {
                              AND season_type = 'REG'
                        )
                        SELECT
+                           p.player_id                         AS id,
                            p.full_name,
                            p.position,
                            t.full_name                          AS team,
@@ -69,7 +69,7 @@ public class NflPlayerWeeklyStatsRepo {
                        LIMIT 5
                     """,
                 WEEKLY_LEADER_MAPPER,
-                week
+                week, week
         );
 
         return results;
