@@ -18,13 +18,14 @@ public class NflPlayerWeeklyStatsRepo {
 
     private static final RowMapper<NflWeeklyStatsLeadersDto> WEEKLY_LEADER_MAPPER = (rs, rowNum) ->
            new NflWeeklyStatsLeadersDto(
-                   UUID.fromString(rs.getString("id")),
+                   UUID.fromString(rs.getString("player_id")),
                    rs.getString("full_name"),
                    rs.getString("position"),
                    rs.getString("team"),
-                   rs.getBigDecimal("projected_points"),
-                   rs.getInt("total_fantasy_points"),
-                   rs.getBigDecimal("previous_week_points")
+                   rs.getBigDecimal("fantasy_points"),
+                   rs.getBigDecimal("avg_fantasy_points"),
+                   rs.getBigDecimal("total_fantasy_points"),
+                   rs.getBigDecimal("prev_week_fantasy_points")
 
            );
 
@@ -50,6 +51,7 @@ public class NflPlayerWeeklyStatsRepo {
                              AND season_type = 'REG'
                        )
                        SELECT
+                           p.player_id,
                            p.full_name,
                            p.position,
                            t.full_name                          AS team,
@@ -69,7 +71,7 @@ public class NflPlayerWeeklyStatsRepo {
                        LIMIT 5
                     """,
                 WEEKLY_LEADER_MAPPER,
-                week
+                week, week
         );
 
         return results;
