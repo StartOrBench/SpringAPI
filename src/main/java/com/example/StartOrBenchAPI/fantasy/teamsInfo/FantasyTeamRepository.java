@@ -26,16 +26,15 @@ public class FantasyTeamRepository {
                     rs.getInt("wins"),
                     rs.getInt("losses"),
                     rs.getString("team_name"),
-                    rs.getString("owner_name"),
-                    rs.getTimestamp("created_at"),
-                    rs.getTimestamp("updated_at")
+                    rs.getString("owner_name")
+
             );
 
     public Optional<FantasyTeamInfoDto> findById(UUID userTeamId) {
         List<FantasyTeamInfoDto> results = jdbc.query(
                 """
                 SELECT user_team_id, user_id, league_id, tot_points, wins, losses,
-                       team_name, owner_name, created_at, updated_at
+                       team_name, owner_name
                 FROM fantasy_team_info
                 WHERE user_team_id = ?
                 """,
@@ -49,10 +48,12 @@ public class FantasyTeamRepository {
         return jdbc.query(
                 """
                 SELECT user_team_id, user_id, league_id, tot_points, wins, losses,
-                       team_name, owner_name, created_at, updated_at
-                FROM fantasy_team_info
-                WHERE user_id = ?
-                ORDER BY created_at
+                       team_name, owner_name
+                  FROM fantasy_team_info t
+                  JOIN fantasy_rosters r ON r.roster_id = t.user_team_id
+                  JOIN nfl_players p ON p.player_id = r.player_id
+                  WHERE t.user_id = ?
+                  ORDER BY r.is_starter DESC, p.position;
                 """,
                 TEAM_MAPPER,
                 userId

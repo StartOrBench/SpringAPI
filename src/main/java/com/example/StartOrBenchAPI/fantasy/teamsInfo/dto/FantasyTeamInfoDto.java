@@ -1,6 +1,5 @@
 package com.example.StartOrBenchAPI.fantasy.teamsInfo.dto;
 
-import java.sql.Timestamp;
 import java.util.UUID;
 
 public record FantasyTeamInfoDto(
@@ -11,7 +10,5 @@ public record FantasyTeamInfoDto(
         int wins,
         int losses,
         String teamName,
-        String ownerName,
-        Timestamp createdAt,
-        Timestamp updatedAt
+        String ownerName
 ) {}
