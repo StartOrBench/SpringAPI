@@ -34,7 +34,7 @@ public class UserRepository {
     /** Returns the user matching the given username or email and password, or empty if not found. */
     public Optional<User> findByLoginAndPassword(String login, String password){
         List<User> results = jdbc.query(
-                "SELECT * FROM sob_users  WHERE (username = ? OR email = ?) AND password = ?",
+                "SELECT * FROM users  WHERE (username = ? OR email = ?) AND password = ?",
                 USER_MAPPER,
                 login,
                 login,
@@ -47,7 +47,7 @@ public class UserRepository {
     public Optional<User> createUser(CreateUserRequest request){
         try{
             jdbc.update(
-                    "INSERT INTO sob_users (username, email, first_name, last_name, password) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO users (username, email, first_name, last_name, password) VALUES (?, ?, ?, ?, ?)",
                     request.username(), request.email(), request.firstName(), request.lastName(), request.password()
             );
             return Optional.of(findByLoginAndPassword(request.username(), request.password()).orElseThrow());
@@ -60,7 +60,7 @@ public class UserRepository {
     /** Returns true if a user with the given username or email already exists. */
     public boolean existsByUsernameOrEmail(String username, String email) {
         List<User> results = jdbc.query(
-                "SELECT * FROM sob_users WHERE username = ? OR email = ?",
+                "SELECT * FROM users WHERE username = ? OR email = ?",
                 USER_MAPPER,
                 username, email
         );
