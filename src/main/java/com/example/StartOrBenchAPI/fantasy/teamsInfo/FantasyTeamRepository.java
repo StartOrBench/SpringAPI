@@ -20,7 +20,7 @@ public class FantasyTeamRepository {
     private static final RowMapper<FantasyTeamInfoDto> TEAM_MAPPER = (rs, rowNum) ->
             new FantasyTeamInfoDto(
                     (UUID) rs.getObject("user_team_id"),
-                    (UUID) rs.getObject("sob_user_id"),
+                    (UUID) rs.getObject("user_id"),
                     rs.getLong("league_id"),
                     rs.getInt("tot_points"),
                     rs.getInt("wins"),
@@ -34,9 +34,9 @@ public class FantasyTeamRepository {
     public Optional<FantasyTeamInfoDto> findById(UUID userTeamId) {
         List<FantasyTeamInfoDto> results = jdbc.query(
                 """
-                SELECT user_team_id, sob_user_id, league_id, tot_points, wins, losses,
+                SELECT user_team_id, user_id, league_id, tot_points, wins, losses,
                        team_name, owner_name, created_at, updated_at
-                FROM sob_user_teams
+                FROM fantasy_team_info
                 WHERE user_team_id = ?
                 """,
                 TEAM_MAPPER,
@@ -48,10 +48,10 @@ public class FantasyTeamRepository {
     public List<FantasyTeamInfoDto> findByUserId(UUID userId) {
         return jdbc.query(
                 """
-                SELECT user_team_id, sob_user_id, league_id, tot_points, wins, losses,
+                SELECT user_team_id, user_id, league_id, tot_points, wins, losses,
                        team_name, owner_name, created_at, updated_at
-                FROM sob_user_teams
-                WHERE sob_user_id = ?
+                FROM fantasy_team_info
+                WHERE user_id = ?
                 ORDER BY created_at
                 """,
                 TEAM_MAPPER,

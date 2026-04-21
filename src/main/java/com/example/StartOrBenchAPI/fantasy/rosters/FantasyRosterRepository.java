@@ -60,8 +60,8 @@ public class FantasyRosterRepository {
                 SELECT utr.id, utr.roster_id, utr.player_id, utr.def_id, utr.is_starter,
                        utr.created_at, utr.updated_at
                 FROM user_teams_rosters utr
-                JOIN sob_user_teams sut ON sut.user_team_id = utr.roster_id
-                WHERE sut.sob_user_id = ?
+                JOIN fantasy_team_info fti ON fti.user_team_id = utr.roster_id
+                WHERE fti.user_id = ?
                 ORDER BY utr.roster_id, utr.id
                 """,
                 ROSTER_MAPPER,
