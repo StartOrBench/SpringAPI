@@ -9,5 +9,6 @@ public record FantasyRosterDto(
         UUID defId,
         boolean is_starter,
         java.time.OffsetDateTime createdAt,
-        java.time.OffsetDateTime updatedAt
+        java.time.OffsetDateTime updatedAt,
+        String teamAbbr
 ) {}
