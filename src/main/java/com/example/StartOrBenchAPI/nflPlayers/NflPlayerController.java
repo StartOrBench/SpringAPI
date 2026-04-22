@@ -103,7 +103,7 @@ public class NflPlayerController {
      * Returns 400 automatically if the UUID format is invalid.
      */
     @GetMapping("/{playerId}")
-    public ResponseEntity<NflPlayerSummaryDto> getById(@PathVariable UUID playerId) {
+    public ResponseEntity<NflPlayerSummaryDto> findById(@PathVariable UUID playerId) {
         return repo.findById(playerId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -114,7 +114,7 @@ public class NflPlayerController {
      * Always returns 200, with an empty list if no matches are found.
      */
     @GetMapping(params = "name")
-    public List<NflPlayerSummaryDto> search(@RequestParam String name) {
+    public List<NflPlayerSummaryDto> searchByName(@RequestParam String name) {
         return repo.searchByName(name); // ideally ILIKE %name%
     }
 }

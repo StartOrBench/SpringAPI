@@ -38,9 +38,9 @@ public class NflTeamController {
     }
 
     @GetMapping("/{teamKey}/roster")
-    public ResponseEntity<List<NflPlayerSummaryDto>> getNflRosterByTeamKey(@PathVariable String teamkey){
+    public ResponseEntity<List<NflPlayerSummaryDto>> getNflRosterByTeamKey(@PathVariable String teamKey){
         try {
-            List<NflPlayerSummaryDto> players = repo.getNflRosterStatsSummary(teamkey);
+            List<NflPlayerSummaryDto> players = repo.getNflRosterStatsSummary(teamKey);
 
             if (players.isEmpty()) {
                 return ResponseEntity.noContent().build();
@@ -53,12 +53,12 @@ public class NflTeamController {
         }
     }
 
-    @GetMapping("/{teamkey}/{position}")
-    public ResponseEntity<List<NflPlayerSummaryDto>> getNflPositionRoster(@PathVariable String teamkey, @PathVariable String position){
+    @GetMapping("/{teamKey}/{position}")
+    public ResponseEntity<List<NflPlayerSummaryDto>> getNflPositionRoster(@PathVariable String teamKey, @PathVariable String position){
         try {
             NflPosition pos = NflPosition.valueOf(position.toUpperCase());
 
-            List<NflPlayerSummaryDto> players = repo.getNflRosterPositionStatsSummary(teamkey, pos);
+            List<NflPlayerSummaryDto> players = repo.getNflRosterPositionStatsSummary(teamKey, pos);
 
             if (players.isEmpty()) {
                 return ResponseEntity.noContent().build();
