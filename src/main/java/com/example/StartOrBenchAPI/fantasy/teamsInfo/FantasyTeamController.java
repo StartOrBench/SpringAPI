@@ -15,7 +15,6 @@ public class FantasyTeamController {
     public FantasyTeamController(FantasyTeamRepository repo) {
         this.repo = repo;
     }
-
     @GetMapping("/{userTeamId}")
     public ResponseEntity<FantasyTeamInfoDto> getById(@PathVariable UUID userTeamId) {
         return repo.findById(userTeamId)

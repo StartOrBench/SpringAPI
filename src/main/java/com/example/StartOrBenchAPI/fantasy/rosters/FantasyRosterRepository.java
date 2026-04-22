@@ -44,7 +44,7 @@ public class FantasyRosterRepository {
     public List<FantasyRosterDto> findByRosterId(UUID rosterId) {
         return jdbc.query(
                 """
-                SELECT id, roster_id, player_id, def_id, is_starter, created_at, updated_at
+                SELECT user_id, roster_id, player_id, def_id, is_starter, created_at, updated_at
                 FROM user_teams_rosters
                 WHERE roster_id = ?
                 ORDER BY id
@@ -57,12 +57,19 @@ public class FantasyRosterRepository {
     public List<FantasyRosterDto> findByUserId(UUID userId) {
         return jdbc.query(
                 """
-                SELECT utr.id, utr.roster_id, utr.player_id, utr.def_id, utr.is_starter,
-                       utr.created_at, utr.updated_at
-                FROM user_teams_rosters utr
-                JOIN fantasy_team_info fti ON fti.user_team_id = utr.roster_id
-                WHERE fti.user_id = ?
-                ORDER BY utr.roster_id, utr.id
+                                       
+                                          
+                                    SELECT
+                                          r.id,
+                                          r.roster_id,
+                                          r.player_id,
+                                          r.def_id,
+                                          r.is_starter,
+                                          r.created_at,
+                                          r.updated_at
+                                      FROM fantasy_team_info t
+                                      JOIN fantasy_rosters r ON r.roster_id = t.user_team_id
+                                      WHERE t.user_id = ?;
                 """,
                 ROSTER_MAPPER,
                 userId
