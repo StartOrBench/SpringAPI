@@ -4,11 +4,12 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record NflWeeklyStatsLeadersDto(
-        UUID id,
+        UUID player_id,
         String fullName,
         String position,
         String team,
-        BigDecimal projectedPoints,
-        int totalFantasyPoints,
-        BigDecimal previousWeekPoints
+        BigDecimal fantasyPoints,
+        BigDecimal avgFantasyPoints,
+        BigDecimal totalFantasyPoints,
+        BigDecimal prevWeekPoints
 ) {}
