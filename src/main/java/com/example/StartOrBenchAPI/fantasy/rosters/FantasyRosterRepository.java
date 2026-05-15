@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.rosters;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -12,9 +13,11 @@ import java.util.UUID;
 @Repository
 public class FantasyRosterRepository {
     private final JdbcTemplate jdbc;
+    private final SqlLoader sqlLoader;
 
-    public FantasyRosterRepository(JdbcTemplate jdbc) {
+    public FantasyRosterRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
         this.jdbc = jdbc;
+        this.sqlLoader = sqlLoader;
     }
 
     private static final RowMapper<FantasyRosterDto> ROSTER_MAPPER = (rs, rowNum) ->
@@ -30,49 +33,18 @@ public class FantasyRosterRepository {
             );
 
     public Optional<FantasyRosterDto> findById(int id) {
-        List<FantasyRosterDto> results = jdbc.query(
-                """
-                        SELECT r.id, r.roster_id, r.player_id, r.def_id, r.is_starter,
-                               r.created_at, r.updated_at, d.team_abbr
-                        FROM user_teams_rosters r
-                        LEFT JOIN nfl_defenses d ON r.def_id = d.def_id
-                        WHERE r.id = ?
-                        """,
-                ROSTER_MAPPER,
-                id
-        );
-        return results.stream().findFirst();
+        String sql = sqlLoader.load("/fantasy/rosters/findById.sql");
+        return jdbc.query(sql, ROSTER_MAPPER, id)
+                   .stream().findFirst();
     }
 
     public List<FantasyRosterDto> findByRosterId(UUID rosterId) {
-        return jdbc.query(
-                """
-                        SELECT r.id, r.roster_id, r.player_id, r.def_id, r.is_starter,
-                               r.created_at, r.updated_at, d.team_abbr
-                        FROM user_teams_rosters r
-                        LEFT JOIN nfl_defenses d ON r.def_id = d.def_id
-                        WHERE r.roster_id = ?
-                        ORDER BY r.id
-                        """,
-                ROSTER_MAPPER,
-                rosterId
-        );
+        String sql = sqlLoader.load("/fantasy/rosters/findByRosterId.sql");
+        return jdbc.query(sql, ROSTER_MAPPER, rosterId);
     }
 
     public List<FantasyRosterDto> findByUserId(UUID userId) {
-        return jdbc.query(
-                """
-                        
-                                    SELECT r.id, r.roster_id, r.player_id, r.def_id, r.is_starter,
-                                           r.created_at, r.updated_at, d.team_abbr
-                                    FROM fantasy_team_info t
-                                    JOIN fantasy_rosters r ON r.roster_id = t.user_team_id
-                                    LEFT JOIN nfl_defenses d ON r.def_id = d.def_id
-                                    WHERE t.user_id = ?
-                                    ORDER BY r.id;
-                        """,
-                ROSTER_MAPPER,
-                userId
-        );
+        String sql = sqlLoader.load("/fantasy/rosters/findByUserId.sql");
+        return jdbc.query(sql, ROSTER_MAPPER, userId);
     }
 }
