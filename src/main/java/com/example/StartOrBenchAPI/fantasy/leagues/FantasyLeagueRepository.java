@@ -33,7 +33,7 @@ public class FantasyLeagueRepository {
             );
 
     public Optional<FantasyLeagueDto> findById(Integer leagueId) {
-        String sql = sqlLoader.load("/fantasy/findById.sql");
+        String sql = sqlLoader.load("/fantasy/leagues/findById.sql");
         return jdbc.query(sql, LEAGUE_MAPPER, leagueId)
                .stream().findFirst();
     }
