@@ -1,6 +1,6 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
-import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsLeadersDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,12 +17,11 @@ public class NflPlayerWeeklyStatsController {
     public NflPlayerWeeklyStatsController(NflPlayerWeeklyStatsRepository repo){
         this.repo = repo;
     }
-   // add endpoints
 
     @GetMapping("/{week}/top_five")
-    public ResponseEntity<List<NflWeeklyStatsLeadersDto>> topFiveByWeek(@PathVariable int week){
+    public ResponseEntity<List<NflWeeklyStatsSimplifiedDto>> topFiveByWeek(@PathVariable int week){
         try{
-            List<NflWeeklyStatsLeadersDto> topPlayers = repo.topFivePerformers(week);
+            List<NflWeeklyStatsSimplifiedDto> topPlayers = repo.topFivePerformers(week);
 
             if(topPlayers.isEmpty()){
                 return ResponseEntity.noContent().build();
@@ -33,6 +32,15 @@ public class NflPlayerWeeklyStatsController {
         }catch(IllegalArgumentException e){
             return ResponseEntity.badRequest().build();
         }
+
+    }
+
+    @GetMapping("/simple/{week}/{playerId}")
+    public ResponseEntity<NflWeeklyStatsSimplifiedDto> simplifiedWeeklyPlayerStats(@PathVariable int week, @PathVariable int playerId){
+
+        return repo.getPlayerWeeklyStats(week, playerId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
 
     }
 }

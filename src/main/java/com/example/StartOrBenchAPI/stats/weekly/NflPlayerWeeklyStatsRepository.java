@@ -1,13 +1,13 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
-import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsLeadersDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.UUID;
+import java.util.Optional;
 
 @Repository
 public class NflPlayerWeeklyStatsRepository {
@@ -19,20 +19,17 @@ public class NflPlayerWeeklyStatsRepository {
         this.sqlLoader = sqlLoader;
     }
 
-    private static final RowMapper<NflWeeklyStatsLeadersDto> WEEKLY_LEADER_MAPPER = (rs, rowNum) ->
-           new NflWeeklyStatsLeadersDto(
-                   UUID.fromString(rs.getString("player_id")),
-                   rs.getString("full_name"),
-                   rs.getString("position"),
-                   rs.getString("team"),
-                   rs.getBigDecimal("fantasy_points"),
-                   rs.getBigDecimal("avg_fantasy_points"),
-                   rs.getBigDecimal("total_fantasy_points"),
-                   rs.getBigDecimal("prev_week_fantasy_points")
-           );
-
-    public List<NflWeeklyStatsLeadersDto> topFivePerformers(int week) {
+    public List<NflWeeklyStatsSimplifiedDto> topFivePerformers(int week) {
         String sql = sqlLoader.load("/stats/weekly/topFivePerformers.sql");
-        return jdbc.query(sql, WEEKLY_LEADER_MAPPER, week, week);
+        return jdbc.query(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, week, week);
+    }
+
+    public Optional<NflWeeklyStatsSimplifiedDto> getPlayerWeeklyStats(int week, int playerId) {
+        String sql = sqlLoader.load("/stats/weekly/playerWeeklyStats.sql");
+        try {
+            return Optional.ofNullable(jdbc.queryForObject(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, week, playerId));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
     }
 }
