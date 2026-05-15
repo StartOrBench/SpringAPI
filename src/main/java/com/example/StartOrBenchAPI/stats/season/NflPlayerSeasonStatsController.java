@@ -20,22 +20,22 @@ public class NflPlayerSeasonStatsController {
     }
 
     @GetMapping("/simplified/{playerId}")
-    public ResponseEntity<NflPlayerSeasonStatsDto> getPlayerSimplifiedSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
+    public ResponseEntity<NflPlayerSeasonStatsDto> playerSimplifiedSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
        return null;
     }
 
     @GetMapping("/{playerId}")
-    public ResponseEntity<NflPlayerSeasonStatsDto> getPlayerSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
+    public ResponseEntity<NflPlayerSeasonStatsDto> playerSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
         return null;
     }
 
     @GetMapping("/simplified/{nflTeamId}")
-    public ResponseEntity<List<NflPlayerSeasonStatsDto>> getNflTeamPlayersSimplifiedSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
+    public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSimplifiedSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
         return null;
     }
 
     @GetMapping("/{nflTeamId}")
-    public ResponseEntity<List<NflPlayerSeasonStatsDto>> getNflTeamPlayersSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
+    public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
         return null;
     }
 }
