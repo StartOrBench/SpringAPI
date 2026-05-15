@@ -12,9 +12,9 @@ import java.util.List;
 @RestController
 @RequestMapping("/stats/weekly")
 public class NflPlayerWeeklyStatsController {
-    private final NflPlayerWeeklyStatsRepo repo;
+    private final NflPlayerWeeklyStatsRepository repo;
 
-    public NflPlayerWeeklyStatsController(NflPlayerWeeklyStatsRepo repo){
+    public NflPlayerWeeklyStatsController(NflPlayerWeeklyStatsRepository repo){
         this.repo = repo;
     }
    // add endpoints

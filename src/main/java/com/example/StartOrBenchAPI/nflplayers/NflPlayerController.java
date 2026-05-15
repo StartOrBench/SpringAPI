@@ -1,9 +1,9 @@
-package com.example.StartOrBenchAPI.nflPlayers;
+package com.example.StartOrBenchAPI.nflplayers;
 
 
-import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerDto;
-import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerSummaryDto;
-import com.example.StartOrBenchAPI.nflPlayers.enums.NflPosition;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
+import com.example.StartOrBenchAPI.nflplayers.enums.NflPosition;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

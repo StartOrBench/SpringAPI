@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.fantasy.teamsInfo;
+package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
-import com.example.StartOrBenchAPI.fantasy.teamsInfo.dto.FantasyTeamInfoDto;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.FantasyTeamInfoDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;

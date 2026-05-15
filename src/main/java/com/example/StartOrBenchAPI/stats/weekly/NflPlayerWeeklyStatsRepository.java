@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.UUID;
 
 @Repository
-public class NflPlayerWeeklyStatsRepo {
+public class NflPlayerWeeklyStatsRepository {
     private final JdbcTemplate jdbc;
 
-    public NflPlayerWeeklyStatsRepo(JdbcTemplate jdbc){
+    public NflPlayerWeeklyStatsRepository(JdbcTemplate jdbc){
         this.jdbc = jdbc;
     }
 

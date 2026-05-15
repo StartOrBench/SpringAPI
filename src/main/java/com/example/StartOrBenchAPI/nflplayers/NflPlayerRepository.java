@@ -1,7 +1,7 @@
-package com.example.StartOrBenchAPI.nflPlayers;
+package com.example.StartOrBenchAPI.nflplayers;
 
-import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerDto;
-import com.example.StartOrBenchAPI.nflPlayers.dto.NflPlayerSummaryDto;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;

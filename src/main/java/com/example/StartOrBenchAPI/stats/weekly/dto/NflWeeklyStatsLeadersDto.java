@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record NflWeeklyStatsLeadersDto(
-        UUID player_id,
+        UUID playerId,
         String fullName,
         String position,
         String team,

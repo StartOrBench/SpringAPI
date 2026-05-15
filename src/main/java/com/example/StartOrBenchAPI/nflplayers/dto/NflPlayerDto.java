@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.nflPlayers.dto;
+package com.example.StartOrBenchAPI.nflplayers.dto;
 
 import java.time.LocalDate;
 import java.util.UUID;

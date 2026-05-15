@@ -6,7 +6,7 @@ import java.util.UUID;
 /**
  * Represents a user returned from the database.
  */
-public record User(
+public record UserDto(
         UUID Id,
         String email,
         String firstName,

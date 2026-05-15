@@ -2,7 +2,7 @@ package com.example.StartOrBenchAPI.sobUsers;
 
 import com.example.StartOrBenchAPI.users.UserRepository;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
-import com.example.StartOrBenchAPI.users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +22,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class UserRepositoryTest {
+class UserDtoRepositoryTest {
 
     @Mock
     private JdbcTemplate jdbc;
@@ -37,8 +37,8 @@ class UserRepositoryTest {
         repo = new UserRepository(jdbc);
     }
 
-    private User sampleUser() {
-        return new User(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
+    private UserDto sampleUser() {
+        return new UserDto(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
     }
 
     // --- findByLoginAndPassword ---
@@ -48,7 +48,7 @@ class UserRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
                 .thenReturn(List.of(sampleUser()));
 
-        Optional<User> result = repo.findByLoginAndPassword("johndoe", "secret");
+        Optional<UserDto> result = repo.findByLoginAndPassword("johndoe", "secret");
 
         assertThat(result).isPresent();
         assertThat(result.get().username()).isEqualTo("johndoe");
@@ -60,7 +60,7 @@ class UserRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("wrong")))
                 .thenReturn(List.of());
 
-        Optional<User> result = repo.findByLoginAndPassword("johndoe", "wrong");
+        Optional<UserDto> result = repo.findByLoginAndPassword("johndoe", "wrong");
 
         assertThat(result).isEmpty();
     }
@@ -94,7 +94,7 @@ class UserRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
                 .thenReturn(List.of(sampleUser()));
 
-        Optional<User> result = repo.createUser(request);
+        Optional<UserDto> result = repo.createUser(request);
 
         assertThat(result).isPresent();
         assertThat(result.get().username()).isEqualTo("johndoe");
@@ -107,7 +107,7 @@ class UserRepositoryTest {
         when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
                 .thenThrow(new RuntimeException("DB error"));
 
-        Optional<User> result = repo.createUser(request);
+        Optional<UserDto> result = repo.createUser(request);
 
         assertThat(result).isEmpty();
     }

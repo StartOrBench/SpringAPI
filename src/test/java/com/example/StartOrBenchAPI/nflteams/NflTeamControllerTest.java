@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.nflTeams;
+package com.example.StartOrBenchAPI.nflteams;
 
-import com.example.StartOrBenchAPI.nflTeams.dto.NflTeamDto;
+import com.example.StartOrBenchAPI.nflteams.dto.NflTeamDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

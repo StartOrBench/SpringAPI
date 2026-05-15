@@ -4,10 +4,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class NflPlayerSeasonStatsRepo {
+public class NflPlayerSeasonStatsRepository {
     private final JdbcTemplate jdbc;
 
-    public NflPlayerSeasonStatsRepo(JdbcTemplate jdbc){
+    public NflPlayerSeasonStatsRepository(JdbcTemplate jdbc){
         this.jdbc = jdbc;
     }
 }

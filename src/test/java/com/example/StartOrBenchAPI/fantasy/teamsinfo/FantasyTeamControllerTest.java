@@ -1,6 +1,6 @@
-package com.example.StartOrBenchAPI.fantasy.teamsInfo;
+package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
-import com.example.StartOrBenchAPI.fantasy.teamsInfo.dto.FantasyTeamInfoDto;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.FantasyTeamInfoDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.nflTeams.dto;
+package com.example.StartOrBenchAPI.nflteams.dto;
 
 /**
  * Represents a single NFL team returned from the database.

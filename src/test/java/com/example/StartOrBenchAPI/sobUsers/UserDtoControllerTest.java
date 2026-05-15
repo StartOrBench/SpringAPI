@@ -2,7 +2,7 @@ package com.example.StartOrBenchAPI.sobUsers;
 
 import com.example.StartOrBenchAPI.users.UserController;
 import com.example.StartOrBenchAPI.users.UserRepository;
-import com.example.StartOrBenchAPI.users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
-class UserControllerTest {
+class UserDtoControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -33,8 +33,8 @@ class UserControllerTest {
     private static final Timestamp NOW = Timestamp.from(Instant.now());
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    private User sampleUser() {
-        return new User(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
+    private UserDto sampleUser() {
+        return new UserDto(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
     }
 
     // --- /login ---

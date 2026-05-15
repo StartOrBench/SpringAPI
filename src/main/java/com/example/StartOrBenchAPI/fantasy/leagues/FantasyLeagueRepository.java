@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -11,9 +12,11 @@ import java.util.Optional;
 @Repository
 public class FantasyLeagueRepository {
     private final JdbcTemplate jdbc;
+    private final SqlLoader sqlLoader;
 
-    public FantasyLeagueRepository(JdbcTemplate jdbc) {
+    public FantasyLeagueRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
         this.jdbc = jdbc;
+        this.sqlLoader = sqlLoader;
     }
 
     private static final RowMapper<FantasyLeagueDto> LEAGUE_MAPPER = (rs, rowNum) ->
@@ -30,17 +33,8 @@ public class FantasyLeagueRepository {
             );
 
     public Optional<FantasyLeagueDto> findById(Integer leagueId) {
-        List<FantasyLeagueDto> results = jdbc.query(
-                """
-                SELECT
-                  league_id, season, league_name, roster_size, num_teams,
-                  league_rules, draft_id, created_at, updated_at
-                FROM leagues
-                WHERE league_id = ?
-                """,
-                LEAGUE_MAPPER,
-                leagueId
-        );
-        return results.stream().findFirst();
+        String sql = sqlLoader.load("/fantasy/findById.sql");
+        return jdbc.query(sql, LEAGUE_MAPPER, leagueId)
+               .stream().findFirst();
     }
 }

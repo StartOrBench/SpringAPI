@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.fantasy.teamsInfo.dto;
+package com.example.StartOrBenchAPI.fantasy.teamsinfo.dto;
 
 import java.util.UUID;
 

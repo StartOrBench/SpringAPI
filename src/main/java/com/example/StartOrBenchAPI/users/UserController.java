@@ -3,7 +3,7 @@ package com.example.StartOrBenchAPI.users;
 
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginRequest;
-import com.example.StartOrBenchAPI.users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,7 +24,7 @@ public class UserController {
      * Returns 200 with the user on success, or 500 if credentials don't match.
      */
     @PostMapping("/login")
-    public ResponseEntity<User> login(@RequestBody LoginRequest body){
+    public ResponseEntity<UserDto> login(@RequestBody LoginRequest body){
         String login = body.login();
         String password =  body.password();
         return repo.findByLoginAndPassword(login, password)
@@ -37,7 +37,7 @@ public class UserController {
      * Returns 409 if the username or email is already taken, or 401 if the insert fails.
      */
     @PostMapping("/register")
-    public ResponseEntity<User>register(@RequestBody CreateUserRequest body){
+    public ResponseEntity<UserDto>register(@RequestBody CreateUserRequest body){
         if (repo.existsByUsernameOrEmail(body.username(), body.email())) {
             return ResponseEntity.status(409).build();
         }
