@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.nflplayers;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,15 +12,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Data access for the {@code nfl_players} table.
- */
 @Repository
 public class NflPlayerRepository {
     private final JdbcTemplate jdbc;
+    private final SqlLoader sqlLoader;
 
-    public NflPlayerRepository(JdbcTemplate jdbc) {
+    public NflPlayerRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
         this.jdbc = jdbc;
+        this.sqlLoader = sqlLoader;
     }
 
     private static final RowMapper<NflPlayerSummaryDto> NFL_PLAYER_SUMMARY_MAPPER = (rs, rowNum) ->
@@ -52,169 +52,38 @@ public class NflPlayerRepository {
                     rs.getString("headshot_url")
             );
 
-    /**
-     * Returns a list of all active nfl players
-     */
     public List<NflPlayerDto> getActivePlayers() {
-        return jdbc.query(
-                """
-                        SELECT *
-                        FROM nfl_players
-                        WHERE active = true
-                        """,
-                NFL_PLAYER_MAPPER
-        );
+        String sql = sqlLoader.load("/nflplayers/getActivePlayers.sql");
+        return jdbc.query(sql, NFL_PLAYER_MAPPER);
     }
 
-    /**
-     * Returns active players by position ( all )
-     */
     public List<NflPlayerDto> getActiveByPosition(String position) {
-        List<NflPlayerDto> results = jdbc.query(
-                """
-                        SELECT *
-                        FROM nfl_players
-                        WHERE active = true and position = ?
-                        """,
-                NFL_PLAYER_MAPPER,
-                position
-        );
-        return results;
+        String sql = sqlLoader.load("/nflplayers/getActiveByPosition.sql");
+        return jdbc.query(sql, NFL_PLAYER_MAPPER, position);
     }
 
-    /**
-     * Returns active players by position, paginated.
-     * Page is zero-indexed. Size is capped at 100.
-     */
     public List<NflPlayerDto> getActiveByPosition(int page, int size, String position) {
         if (page < 0) throw new IllegalArgumentException("Page must be >= 0");
         if (size <= 0 || size > 100) throw new IllegalArgumentException("Size must be between 1 and 100");
 
         int offset = page * size;
-        List<NflPlayerDto> results = jdbc.query(
-                """
-                        SELECT *
-                        FROM nfl_players
-                        WHERE active = true and position = ?
-                        LIMIT ? OFFSET ? 
-                        """,
-                NFL_PLAYER_MAPPER,
-                position,
-                size,
-                offset
-        );
-        return results;
+        String sql = sqlLoader.load("/nflplayers/getActiveByPositionPaged.sql");
+        return jdbc.query(sql, NFL_PLAYER_MAPPER, position, size, offset);
     }
 
-    /**
-     * Returns the player with the given UUID, or empty if not found.
-     */
     public Optional<NflPlayerSummaryDto> findById(UUID playerId) {
-        List<NflPlayerSummaryDto> results = jdbc.query(
-                """
-                         WITH current_season AS (
-                              SELECT MAX(season) AS season FROM nfl_player_weekly_stats
-                          ),
-                          prev_week AS (
-                              SELECT MAX(week) AS week FROM nfl_player_weekly_stats
-                              WHERE season = (SELECT season FROM current_season)
-                          ),
-                          latest_projection AS (
-                              SELECT MAX(week) AS week FROM nfl_player_projected_stats
-                              WHERE season = (SELECT season FROM current_season)
-                          )
-                          SELECT
-                              p.player_id,
-                              p.full_name,
-                              p.position,
-                              ROUND(AVG(w.fantasy_points), 2)  AS avg_fantasy_points,
-                              ROUND(SUM(w.fantasy_points), 2)  AS total_fantasy_points,
-                              ps.proj_points                   AS projected_fantasy_points,
-                              pw.fantasy_points                AS prev_week_fantasy_points
-                          FROM nfl_players p
-                          JOIN nfl_player_weekly_stats w
-                              ON p.player_id = w.player_id
-                              AND w.season = (SELECT season FROM current_season)
-                          LEFT JOIN nfl_player_projected_stats ps
-                              ON p.player_id = ps.player_id
-                              AND ps.season = (SELECT season FROM current_season)
-                              AND ps.week   = (SELECT week FROM latest_projection)
-                          LEFT JOIN nfl_player_weekly_stats pw
-                              ON p.player_id = pw.player_id
-                              AND pw.season = (SELECT season FROM current_season)
-                              AND pw.week   = (SELECT week FROM prev_week)
-                          WHERE p.player_id = ?
-                          GROUP BY p.player_id, p.full_name, p.position, ps.proj_points, pw.fantasy_points
-                        """,
-                NFL_PLAYER_SUMMARY_MAPPER,
-                playerId
-        );
-
-        return results.stream().findFirst();
+        String sql = sqlLoader.load("/nflplayers/findById.sql");
+        return jdbc.query(sql, NFL_PLAYER_SUMMARY_MAPPER, playerId)
+                   .stream().findFirst();
     }
 
-    /**
-     * Returns players whose full name exactly matches {@code fullName} (case-insensitive).
-     */
     public List<NflPlayerDto> findByName(String fullName) {
-        return jdbc.query(
-                """
-                        SELECT
-                          player_id, sleeper_id, team_key, number, first_name, last_name, full_name,
-                          position, pos_category, active, status, height, weight, birthdate,
-                          experience, headshot_url
-                        FROM nfl_players
-                        WHERE full_name ILIKE ?
-                        """,
-                NFL_PLAYER_MAPPER,
-                fullName
-        );
+        String sql = sqlLoader.load("/nflplayers/findByName.sql");
+        return jdbc.query(sql, NFL_PLAYER_MAPPER, fullName);
     }
 
-    /**
-     * Returns up to 50 players whose full name contains {@code query} (case-insensitive).
-     */
     public List<NflPlayerSummaryDto> searchByName(String query) {
-        return jdbc.query(
-                """
-                        WITH current_season AS (
-                              SELECT MAX(season) AS season FROM nfl_player_weekly_stats
-                          ),
-                          prev_week AS (
-                              SELECT MAX(week) AS week FROM nfl_player_weekly_stats
-                              WHERE season = (SELECT season FROM current_season)
-                          ),
-                          latest_projection AS (
-                              SELECT MAX(week) AS week FROM nfl_player_projected_stats
-                              WHERE season = (SELECT season FROM current_season)
-                          )
-                          SELECT
-                              p.player_id,
-                              p.full_name,
-                              p.position,
-                              ROUND(AVG(w.fantasy_points), 2)  AS avg_fantasy_points,
-                              ROUND(SUM(w.fantasy_points), 2)  AS total_fantasy_points,
-                              ps.proj_points                   AS projected_fantasy_points,
-                              pw.fantasy_points                AS prev_week_fantasy_points
-                          FROM nfl_players p
-                          JOIN nfl_player_weekly_stats w
-                              ON p.player_id = w.player_id
-                              AND w.season = (SELECT season FROM current_season)
-                          LEFT JOIN nfl_player_projected_stats ps
-                              ON p.player_id = ps.player_id
-                              AND ps.season = (SELECT season FROM current_season)
-                              AND ps.week   = (SELECT week FROM latest_projection)
-                          LEFT JOIN nfl_player_weekly_stats pw
-                              ON p.player_id = pw.player_id
-                              AND pw.season = (SELECT season FROM current_season)
-                              AND pw.week   = (SELECT week FROM prev_week)
-                          WHERE p.full_name ILIKE ?
-                          GROUP BY p.player_id, p.full_name, p.position, ps.proj_points, pw.fantasy_points
-                          ORDER BY p.full_name
-                          LIMIT 50
-                        """,
-                NFL_PLAYER_SUMMARY_MAPPER,
-                "%" + query + "%"
-        );
+        String sql = sqlLoader.load("/nflplayers/searchByName.sql");
+        return jdbc.query(sql, NFL_PLAYER_SUMMARY_MAPPER, "%" + query + "%");
     }
 }

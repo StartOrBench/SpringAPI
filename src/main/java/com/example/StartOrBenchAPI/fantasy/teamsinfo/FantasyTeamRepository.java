@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.FantasyTeamInfoDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -12,9 +13,11 @@ import java.util.UUID;
 @Repository
 public class FantasyTeamRepository {
     private final JdbcTemplate jdbc;
+    private final SqlLoader sqlLoader;
 
-    public FantasyTeamRepository(JdbcTemplate jdbc) {
+    public FantasyTeamRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
         this.jdbc = jdbc;
+        this.sqlLoader = sqlLoader;
     }
 
     private static final RowMapper<FantasyTeamInfoDto> TEAM_MAPPER = (rs, rowNum) ->
@@ -27,36 +30,16 @@ public class FantasyTeamRepository {
                     rs.getInt("losses"),
                     rs.getString("team_name"),
                     rs.getString("owner_name")
-
             );
 
     public Optional<FantasyTeamInfoDto> findById(UUID userTeamId) {
-        List<FantasyTeamInfoDto> results = jdbc.query(
-                """
-                SELECT user_team_id, user_id, league_id, tot_points, wins, losses,
-                       team_name, owner_name
-                FROM fantasy_team_info
-                WHERE user_team_id = ?
-                """,
-                TEAM_MAPPER,
-                userTeamId
-        );
-        return results.stream().findFirst();
+        String sql = sqlLoader.load("/fantasy/teamsinfo/findById.sql");
+        return jdbc.query(sql, TEAM_MAPPER, userTeamId)
+                   .stream().findFirst();
     }
 
     public List<FantasyTeamInfoDto> findByUserId(UUID userId) {
-        return jdbc.query(
-                """
-                SELECT user_team_id, user_id, league_id, tot_points, wins, losses,
-                       team_name, owner_name
-                  FROM fantasy_team_info t
-                  JOIN fantasy_rosters r ON r.roster_id = t.user_team_id
-                  JOIN nfl_players p ON p.player_id = r.player_id
-                  WHERE t.user_id = ?
-                  ORDER BY r.is_starter DESC, p.position;
-                """,
-                TEAM_MAPPER,
-                userId
-        );
+        String sql = sqlLoader.load("/fantasy/teamsinfo/findByUserId.sql");
+        return jdbc.query(sql, TEAM_MAPPER, userId);
     }
 }

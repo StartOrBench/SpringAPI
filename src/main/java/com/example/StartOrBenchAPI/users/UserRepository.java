@@ -1,6 +1,6 @@
 package com.example.StartOrBenchAPI.users;
 
-
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,14 +14,16 @@ import java.util.UUID;
 @Repository
 public class UserRepository {
     private final JdbcTemplate jdbc;
+    private final SqlLoader sqlLoader;
 
-    public UserRepository(JdbcTemplate jdbc){
+    public UserRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
         this.jdbc = jdbc;
+        this.sqlLoader = sqlLoader;
     }
 
     private static final RowMapper<UserDto> USER_MAPPER = (rs, rowNum) ->
             new UserDto(
-                    (UUID)rs.getObject("user_id"),
+                    (UUID) rs.getObject("user_id"),
                     rs.getString("email"),
                     rs.getString("first_name"),
                     rs.getString("last_name"),
@@ -31,39 +33,24 @@ public class UserRepository {
                     rs.getTimestamp("updated_at")
             );
 
-    /** Returns the user matching the given username or email and password, or empty if not found. */
-    public Optional<UserDto> findByLoginAndPassword(String login, String password){
-        List<UserDto> results = jdbc.query(
-                "SELECT * FROM users  WHERE (username = ? OR email = ?) AND password = ?",
-                USER_MAPPER,
-                login,
-                login,
-                password
-        );
-        return results.stream().findFirst();
+    public Optional<UserDto> findByLoginAndPassword(String login, String password) {
+        String sql = sqlLoader.load("/users/findByLoginAndPassword.sql");
+        return jdbc.query(sql, USER_MAPPER, login, login, password)
+                   .stream().findFirst();
     }
 
-    /** Inserts a new user and returns the created record, or empty if the insert fails. */
-    public Optional<UserDto> createUser(CreateUserRequest request){
-        try{
-            jdbc.update(
-                    "INSERT INTO users (username, email, first_name, last_name, password) VALUES (?, ?, ?, ?, ?)",
-                    request.username(), request.email(), request.firstName(), request.lastName(), request.password()
-            );
+    public Optional<UserDto> createUser(CreateUserRequest request) {
+        try {
+            String sql = sqlLoader.load("/users/createUser.sql");
+            jdbc.update(sql, request.username(), request.email(), request.firstName(), request.lastName(), request.password());
             return Optional.of(findByLoginAndPassword(request.username(), request.password()).orElseThrow());
-        }catch(Exception e){
+        } catch (Exception e) {
             return Optional.empty();
         }
-
     }
 
-    /** Returns true if a user with the given username or email already exists. */
     public boolean existsByUsernameOrEmail(String username, String email) {
-        List<UserDto> results = jdbc.query(
-                "SELECT * FROM users WHERE username = ? OR email = ?",
-                USER_MAPPER,
-                username, email
-        );
-        return !results.isEmpty();
+        String sql = sqlLoader.load("/users/existsByUsernameOrEmail.sql");
+        return !jdbc.query(sql, USER_MAPPER, username, email).isEmpty();
     }
 }
