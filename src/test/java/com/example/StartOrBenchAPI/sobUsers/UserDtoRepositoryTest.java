@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.sobUsers;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.UserRepository;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
@@ -27,6 +28,9 @@ class UserDtoRepositoryTest {
     @Mock
     private JdbcTemplate jdbc;
 
+    @Mock
+    private SqlLoader sqlLoader;
+
     private UserRepository repo;
 
     private static final Timestamp NOW = Timestamp.from(Instant.now());
@@ -34,7 +38,8 @@ class UserDtoRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        repo = new UserRepository(jdbc);
+        when(sqlLoader.load(anyString())).thenReturn("");
+        repo = new UserRepository(jdbc, sqlLoader);
     }
 
     private UserDto sampleUser() {

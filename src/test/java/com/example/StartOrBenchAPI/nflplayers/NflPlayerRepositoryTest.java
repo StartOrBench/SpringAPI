@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.nflplayers;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,13 +25,17 @@ class NflPlayerRepositoryTest {
     @Mock
     private JdbcTemplate jdbc;
 
+    @Mock
+    private SqlLoader sqlLoader;
+
     private NflPlayerRepository repo;
 
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     @BeforeEach
     void setUp() {
-        repo = new NflPlayerRepository(jdbc);
+        when(sqlLoader.load(anyString())).thenReturn("");
+        repo = new NflPlayerRepository(jdbc, sqlLoader);
     }
 
     private NflPlayerDto samplePlayer() {

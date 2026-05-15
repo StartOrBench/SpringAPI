@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,13 +25,17 @@ class FantasyLeagueRepositoryTest {
     @Mock
     private JdbcTemplate jdbc;
 
+    @Mock
+    private SqlLoader sqlLoader;
+
     private FantasyLeagueRepository repo;
 
     private static final Timestamp NOW = Timestamp.from(Instant.now());
 
     @BeforeEach
     void setUp() {
-        repo = new FantasyLeagueRepository(jdbc);
+        when(sqlLoader.load(anyString())).thenReturn("");
+        repo = new FantasyLeagueRepository(jdbc, sqlLoader);
     }
 
     private FantasyLeagueDto sampleLeague() {

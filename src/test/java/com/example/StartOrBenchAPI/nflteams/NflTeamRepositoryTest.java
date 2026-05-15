@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.nflteams;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.nflteams.dto.NflTeamDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,11 +23,15 @@ class NflTeamRepositoryTest {
     @Mock
     private JdbcTemplate jdbc;
 
+    @Mock
+    private SqlLoader sqlLoader;
+
     private NflTeamRepository repo;
 
     @BeforeEach
     void setUp() {
-        repo = new NflTeamRepository(jdbc);
+        when(sqlLoader.load(anyString())).thenReturn("");
+        repo = new NflTeamRepository(jdbc, sqlLoader);
     }
 
     private NflTeamDto sampleTeam() {

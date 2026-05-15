@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.FantasyTeamInfoDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,9 @@ class FantasyTeamRepositoryTest {
     @Mock
     private JdbcTemplate jdbc;
 
+    @Mock
+    private SqlLoader sqlLoader;
+
     private FantasyTeamRepository repo;
 
     private static final UUID TEAM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -33,7 +37,8 @@ class FantasyTeamRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        repo = new FantasyTeamRepository(jdbc);
+        when(sqlLoader.load(anyString())).thenReturn("");
+        repo = new FantasyTeamRepository(jdbc, sqlLoader);
     }
 
     private FantasyTeamInfoDto sampleTeam() {
