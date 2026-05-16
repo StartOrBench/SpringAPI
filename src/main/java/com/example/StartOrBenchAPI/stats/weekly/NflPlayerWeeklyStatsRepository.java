@@ -25,7 +25,7 @@ public class NflPlayerWeeklyStatsRepository {
     }
 
     public Optional<NflWeeklyStatsSimplifiedDto> getPlayerWeeklyStats(int week, int playerId) {
-        String sql = sqlLoader.load("/stats/weekly/playerWeeklyStats.sql");
+        String sql = sqlLoader.load("/stats/weekly/simplifiedPlayerWeeklyStats.sql");
         try {
             return Optional.ofNullable(jdbc.queryForObject(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, week, playerId));
         } catch (EmptyResultDataAccessException e) {
