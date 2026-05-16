@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.stats.season;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -19,19 +20,45 @@ public class NflPlayerSeasonStatsRepository {
         this.jdbc = jdbc;
         this.sqlLoader = sqlLoader;
     }
-    public Optional<NflPlayerSeasonStatsDto> getPlayerSimplifiedSeasonStats(UUID playerId, int seasonId) {
-        return null;
+    public Optional<NflPlayerSimplifiedStatsDto> getPlayerSimplifiedSeasonStats(UUID playerId, int seasonId) {
+        String sql = sqlLoader.load("/stats/season/playerSeasonStatsSimplified.sql");
+        try {
+            return Optional.ofNullable(jdbc.queryForObject(sql, NflPlayerSimplifiedStatsDto.ROW_MAPPER, seasonId, playerId));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+
     }
     public Optional<NflPlayerSeasonStatsDto> getPlayerSeasonStats(UUID playerId, int seasonId) {
-        return null;
+        String sql = sqlLoader.load("/stats/season/playerSeasonStats.sql");
+        try {
+            return Optional.ofNullable(jdbc.queryForObject(sql, NflPlayerSeasonStatsDto.ROW_MAPPER, seasonId, playerId));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+
     }
 
     public Optional<List<NflPlayerSimplifiedStatsDto>> getNflTeamPlayersSimplifiedSeasonStats(int nflTeamId, int season) {
-        return null;
+
+        String sql = sqlLoader.load("/stats/season/nflTeamPlayersSeasonStatsSimplified.sql");
+        try {
+            return Optional.of(jdbc.query(sql, NflPlayerSimplifiedStatsDto.ROW_MAPPER, nflTeamId, season));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+
     }
 
     public Optional<List<NflPlayerSeasonStatsDto>> getNflTeamPlayersSeasonStats(int nflTeamId, int season) {
-        return null;
+
+        String sql = sqlLoader.load("/stats/season/playerSeasonStatsSimplified.sql");
+        try {
+            return Optional.of(jdbc.query(sql, NflPlayerSeasonStatsDto.ROW_MAPPER, nflTeamId, season));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+
     }
 
 }
