@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.stats.season;
 
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
+import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,21 +22,29 @@ public class NflPlayerSeasonStatsController {
 
     @GetMapping("/simplified/{playerId}")
     public ResponseEntity<NflPlayerSeasonStatsDto> playerSimplifiedSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
-       return null;
+       return repo.getPlayerSimplifiedSeasonStats(playerId, season)
+               .map(ResponseEntity::ok)
+               .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{playerId}")
     public ResponseEntity<NflPlayerSeasonStatsDto> playerSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
-        return null;
+        return repo.getPlayerSeasonStats(playerId, season)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/simplified/{nflTeamId}")
-    public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSimplifiedSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
-        return null;
+    public ResponseEntity<List<NflPlayerSimplifiedStatsDto>> nflTeamPlayersSimplifiedSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
+        return repo.getNflTeamPlayersSimplifiedSeasonStats(nflTeamId, season)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{nflTeamId}")
     public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
-        return null;
+        return repo.getNflTeamPlayersSeasonStats(nflTeamId, season)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 }
