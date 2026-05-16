@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+/** Handles HTTP requests for NFL player season stats. */
 @RestController
 @RequestMapping("/stats/{season}")
 public class NflPlayerSeasonStatsController {
@@ -20,13 +21,15 @@ public class NflPlayerSeasonStatsController {
         this.repo = repo;
     }
 
+    /** GET /stats/{season}/simplified/{playerId} — returns simplified season stats for a player, or 404 if not found. */
     @GetMapping("/simplified/{playerId}")
-    public ResponseEntity<NflPlayerSeasonStatsDto> playerSimplifiedSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
+    public ResponseEntity<NflPlayerSimplifiedStatsDto> playerSimplifiedSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
        return repo.getPlayerSimplifiedSeasonStats(playerId, season)
                .map(ResponseEntity::ok)
                .orElse(ResponseEntity.notFound().build());
     }
 
+    /** GET /stats/{season}/{playerId} — returns full season stats for a player, or 404 if not found. */
     @GetMapping("/{playerId}")
     public ResponseEntity<NflPlayerSeasonStatsDto> playerSeasonStats(@PathVariable UUID playerId, @PathVariable int season){
         return repo.getPlayerSeasonStats(playerId, season)
@@ -34,6 +37,7 @@ public class NflPlayerSeasonStatsController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /** GET /stats/{season}/simplified/{nflTeamId} — returns simplified season stats for all players on the given team, or 404 if not found. */
     @GetMapping("/simplified/{nflTeamId}")
     public ResponseEntity<List<NflPlayerSimplifiedStatsDto>> nflTeamPlayersSimplifiedSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
         return repo.getNflTeamPlayersSimplifiedSeasonStats(nflTeamId, season)
@@ -41,6 +45,7 @@ public class NflPlayerSeasonStatsController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /** GET /stats/{season}/{nflTeamId} — returns full season stats for all players on the given team, or 404 if not found. */
     @GetMapping("/{nflTeamId}")
     public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
         return repo.getNflTeamPlayersSeasonStats(nflTeamId, season)

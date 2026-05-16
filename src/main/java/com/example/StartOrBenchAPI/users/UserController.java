@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Handles HTTP requests for user authentication and registration. */
 @RestController
 @RequestMapping("")
 public class UserController {

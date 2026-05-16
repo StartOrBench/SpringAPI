@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/** Data access for user records. */
 @Repository
 public class UserRepository {
     private final JdbcTemplate jdbc;
@@ -18,12 +19,14 @@ public class UserRepository {
         this.sqlLoader = sqlLoader;
     }
 
+    /** Returns the user matching the given login (username or email) and password, or empty if not found. */
     public Optional<UserDto> findByLoginAndPassword(String login, String password) {
         String sql = sqlLoader.load("/users/findByLoginAndPassword.sql");
         return jdbc.query(sql, UserDto.ROW_MAPPER, login, login, password)
                    .stream().findFirst();
     }
 
+    /** Inserts a new user and returns the created record, or empty if the insert fails. */
     public Optional<UserDto> createUser(CreateUserRequest request) {
         try {
             String sql = sqlLoader.load("/users/createUser.sql");
@@ -34,6 +37,7 @@ public class UserRepository {
         }
     }
 
+    /** Returns true if a user with the given username or email already exists. */
     public boolean existsByUsernameOrEmail(String username, String email) {
         String sql = sqlLoader.load("/users/existsByUsernameOrEmail.sql");
         return !jdbc.query(sql, UserDto.ROW_MAPPER, username, email).isEmpty();

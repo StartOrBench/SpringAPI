@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Data access for NFL player weekly stats. */
 @Repository
 public class NflPlayerWeeklyStatsRepository {
     private final JdbcTemplate jdbc;
@@ -20,11 +21,13 @@ public class NflPlayerWeeklyStatsRepository {
         this.sqlLoader = sqlLoader;
     }
 
+    /** Returns the top 5 fantasy point scorers for the given week in the 2024 regular season. */
     public List<NflWeeklyStatsSimplifiedDto> topFivePerformers(int week) {
         String sql = sqlLoader.load("/stats/weekly/topFivePerformers.sql");
         return jdbc.query(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, week, week);
     }
 
+    /** Returns simplified weekly stats for a player (by Sleeper ID) in the given week, or empty if not found. */
     public Optional<NflWeeklyStatsSimplifiedDto> getPlayerWeeklyStats(int week, int playerId) {
         String sql = sqlLoader.load("/stats/weekly/simplifiedPlayerWeeklyStats.sql");
         try {
@@ -34,6 +37,7 @@ public class NflPlayerWeeklyStatsRepository {
         }
     }
 
+    /** Returns full weekly stats for a player (by Sleeper ID) in the given week, or empty if not found. */
     public Optional<NflPlayerWeeklyStatsDto> getPlayerFullWeeklyStats(int week, int playerId) {
         String sql = sqlLoader.load("/stats/weekly/playerWeeklyStats.sql");
         try {

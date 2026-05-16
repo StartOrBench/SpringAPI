@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Data access for fantasy roster records. */
 @Repository
 public class FantasyRosterRepository {
     private final JdbcTemplate jdbc;
@@ -19,17 +20,20 @@ public class FantasyRosterRepository {
         this.sqlLoader = sqlLoader;
     }
 
+    /** Returns the roster entry matching the given surrogate ID, or empty if not found. */
     public Optional<FantasyRosterDto> findById(int id) {
         String sql = sqlLoader.load("/fantasy/rosters/findById.sql");
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, id)
                    .stream().findFirst();
     }
 
+    /** Returns all roster entries for the given roster UUID. */
     public List<FantasyRosterDto> findByRosterId(UUID rosterId) {
         String sql = sqlLoader.load("/fantasy/rosters/findByRosterId.sql");
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, rosterId);
     }
 
+    /** Returns all roster entries belonging to the given user UUID. */
     public List<FantasyRosterDto> findByUserId(UUID userId) {
         String sql = sqlLoader.load("/fantasy/rosters/findByUserId.sql");
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, userId);

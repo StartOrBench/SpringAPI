@@ -37,6 +37,9 @@ public class NflTeamController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /**
+     * GET /teams/{teamKey}/roster — returns all players on the team's roster, or 204 if none found.
+     */
     @GetMapping("/{teamKey}/roster")
     public ResponseEntity<List<NflPlayerSummaryDto>> getNflRosterByTeamKey(@PathVariable String teamKey){
         try {
@@ -53,6 +56,9 @@ public class NflTeamController {
         }
     }
 
+    /**
+     * GET /teams/{teamKey}/{position} — returns all players at the given position on the team's roster.
+     */
     @GetMapping("/{teamKey}/{position}")
     public ResponseEntity<List<NflPlayerSummaryDto>> getNflPositionRoster(@PathVariable String teamKey, @PathVariable String position){
         try {

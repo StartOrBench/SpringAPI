@@ -4,6 +4,7 @@ import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/** Handles HTTP requests for fantasy league data. */
 @RestController
 @RequestMapping("/fantasy/leagues")
 public class FantasyLeagueController {
@@ -14,6 +15,7 @@ public class FantasyLeagueController {
         this.repo = repo;
     }
 
+    /** GET /fantasy/leagues/{leagueId} — returns the league, or 404 if not found. */
     @GetMapping("/{leagueId}")
     public ResponseEntity<FantasyLeagueDto> getById(@PathVariable Integer leagueId) {
         return repo.findById(leagueId)

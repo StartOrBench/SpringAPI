@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/** Data access for fantasy league records. */
 @Repository
 public class FantasyLeagueRepository {
     private final JdbcTemplate jdbc;
@@ -17,6 +18,7 @@ public class FantasyLeagueRepository {
         this.sqlLoader = sqlLoader;
     }
 
+    /** Returns the fantasy league matching the given ID, or empty if not found. */
     public Optional<FantasyLeagueDto> findById(Integer leagueId) {
         String sql = sqlLoader.load("/fantasy/leagues/findById.sql");
         return jdbc.query(sql, FantasyLeagueDto.ROW_MAPPER, leagueId)

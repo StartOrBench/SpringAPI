@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** Handles HTTP requests for NFL player weekly stats. */
 @RestController
 @RequestMapping("/stats/weekly")
 public class NflPlayerWeeklyStatsController {
@@ -19,6 +20,7 @@ public class NflPlayerWeeklyStatsController {
         this.repo = repo;
     }
 
+    /** GET /stats/weekly/{week}/top_five — returns the top 5 fantasy performers for the given week. */
     @GetMapping("/{week}/top_five")
     public ResponseEntity<List<NflWeeklyStatsSimplifiedDto>> topFiveByWeek(@PathVariable int week){
         try{
@@ -36,6 +38,7 @@ public class NflPlayerWeeklyStatsController {
 
     }
 
+    /** GET /stats/weekly/simple/{week}/{playerId} — returns simplified weekly stats for a player, or 404 if not found. */
     @GetMapping("/simple/{week}/{playerId}")
     public ResponseEntity<NflWeeklyStatsSimplifiedDto> simplifiedWeeklyPlayerStats(@PathVariable int week, @PathVariable int playerId){
 
@@ -45,6 +48,7 @@ public class NflPlayerWeeklyStatsController {
 
     }
 
+    /** GET /stats/weekly/{week}/{playerId} — returns full weekly stats for a player, or 404 if not found. */
     @GetMapping("/{week}/{playerId}")
     public ResponseEntity<NflPlayerWeeklyStatsDto> weeklyPlayerStats(@PathVariable int week, @PathVariable int playerId){
 

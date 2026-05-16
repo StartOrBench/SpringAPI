@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Data access for NFL player season stats. */
 @Repository
 public class NflPlayerSeasonStatsRepository {
     private final JdbcTemplate jdbc;
@@ -20,6 +21,8 @@ public class NflPlayerSeasonStatsRepository {
         this.jdbc = jdbc;
         this.sqlLoader = sqlLoader;
     }
+
+    /** Returns simplified season stats for a player in the given season, or empty if not found. */
     public Optional<NflPlayerSimplifiedStatsDto> getPlayerSimplifiedSeasonStats(UUID playerId, int seasonId) {
         String sql = sqlLoader.load("/stats/season/playerSeasonStatsSimplified.sql");
         try {
@@ -29,6 +32,7 @@ public class NflPlayerSeasonStatsRepository {
         }
 
     }
+    /** Returns full season stats for a player in the given season, or empty if not found. */
     public Optional<NflPlayerSeasonStatsDto> getPlayerSeasonStats(UUID playerId, int seasonId) {
         String sql = sqlLoader.load("/stats/season/playerSeasonStats.sql");
         try {
@@ -39,6 +43,7 @@ public class NflPlayerSeasonStatsRepository {
 
     }
 
+    /** Returns simplified season stats for all players on the given team in the given season. */
     public Optional<List<NflPlayerSimplifiedStatsDto>> getNflTeamPlayersSimplifiedSeasonStats(int nflTeamId, int season) {
 
         String sql = sqlLoader.load("/stats/season/nflTeamPlayersSeasonStatsSimplified.sql");
@@ -50,6 +55,7 @@ public class NflPlayerSeasonStatsRepository {
 
     }
 
+    /** Returns full season stats for all players on the given team in the given season. */
     public Optional<List<NflPlayerSeasonStatsDto>> getNflTeamPlayersSeasonStats(int nflTeamId, int season) {
 
         String sql = sqlLoader.load("/stats/season/playerSeasonStatsSimplified.sql");
