@@ -1,10 +1,10 @@
 create table if not exists fantasy_rosters(
-                                              id serial primary key,
-                                              roster_id uuid not null,
-                                              player_id uuid,
-                                              def_id uuid,
-                                              is_starter bool not null,
-                                              created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    id serial primary key,
+    roster_id uuid not null,
+    player_id uuid,
+    def_id uuid,
+    is_starter bool not null,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     constraint fk_playerid
     foreign key (player_id) references nfl_players(player_id),

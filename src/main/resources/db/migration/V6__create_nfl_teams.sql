@@ -1,5 +1,5 @@
 create table if not exists nfl_teams(
-                                        team_key varchar(3) primary key,
+    team_key varchar(3) primary key,
     team_id int not null,
     city varchar(40) not null,
     nickname varchar(40) not null,

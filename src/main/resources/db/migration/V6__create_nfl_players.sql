@@ -1,6 +1,6 @@
 create table if not exists nfl_players(
-                                          player_id UUID PRIMARY KEY,
-                                          team_key varchar(3) not null,
+    player_id UUID PRIMARY KEY,
+    team_key varchar(3) not null,
     number int not null,
     first_name varchar(40) not null,
     last_name varchar(40) not null,
