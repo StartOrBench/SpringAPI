@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,6 +29,15 @@ public class NflPlayerWeeklyStatsRepository {
         String sql = sqlLoader.load("/stats/weekly/simplifiedPlayerWeeklyStats.sql");
         try {
             return Optional.ofNullable(jdbc.queryForObject(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, week, playerId));
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    public Optional<NflPlayerWeeklyStatsDto> getPlayerFullWeeklyStats(int week, int playerId) {
+        String sql = sqlLoader.load("/stats/weekly/playerWeeklyStats.sql");
+        try {
+            return Optional.ofNullable(jdbc.queryForObject(sql, NflPlayerWeeklyStatsDto.ROW_MAPPER, week, playerId));
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
