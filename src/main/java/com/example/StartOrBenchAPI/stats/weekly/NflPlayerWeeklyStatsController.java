@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 /** Handles HTTP requests for NFL player weekly stats. */
 @RestController
@@ -40,7 +41,7 @@ public class NflPlayerWeeklyStatsController {
 
     /** GET /stats/weekly/simple/{week}/{playerId} — returns simplified weekly stats for a player, or 404 if not found. */
     @GetMapping("/simple/{week}/{playerId}")
-    public ResponseEntity<NflWeeklyStatsSimplifiedDto> simplifiedWeeklyPlayerStats(@PathVariable int week, @PathVariable int playerId){
+    public ResponseEntity<NflWeeklyStatsSimplifiedDto> simplifiedWeeklyPlayerStats(@PathVariable int week, @PathVariable UUID playerId){
 
         return repo.getPlayerWeeklyStats(week, playerId)
                 .map(ResponseEntity::ok)
@@ -50,7 +51,7 @@ public class NflPlayerWeeklyStatsController {
 
     /** GET /stats/weekly/{week}/{playerId} — returns full weekly stats for a player, or 404 if not found. */
     @GetMapping("/{week}/{playerId}")
-    public ResponseEntity<NflPlayerWeeklyStatsDto> weeklyPlayerStats(@PathVariable int week, @PathVariable int playerId){
+    public ResponseEntity<NflPlayerWeeklyStatsDto> weeklyPlayerStats(@PathVariable int week, @PathVariable UUID playerId){
 
         return repo.getPlayerFullWeeklyStats(week, playerId)
                 .map(ResponseEntity::ok)

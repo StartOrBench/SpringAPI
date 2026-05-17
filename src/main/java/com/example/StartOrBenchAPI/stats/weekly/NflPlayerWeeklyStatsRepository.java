@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Data access for NFL player weekly stats. */
 @Repository
@@ -28,7 +29,7 @@ public class NflPlayerWeeklyStatsRepository {
     }
 
     /** Returns simplified weekly stats for a player (by Sleeper ID) in the given week, or empty if not found. */
-    public Optional<NflWeeklyStatsSimplifiedDto> getPlayerWeeklyStats(int week, int playerId) {
+    public Optional<NflWeeklyStatsSimplifiedDto> getPlayerWeeklyStats(int week, UUID playerId) {
         String sql = sqlLoader.load("/stats/weekly/simplifiedPlayerWeeklyStats.sql");
         try {
             return Optional.ofNullable(jdbc.queryForObject(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, week, playerId));
@@ -38,7 +39,7 @@ public class NflPlayerWeeklyStatsRepository {
     }
 
     /** Returns full weekly stats for a player (by Sleeper ID) in the given week, or empty if not found. */
-    public Optional<NflPlayerWeeklyStatsDto> getPlayerFullWeeklyStats(int week, int playerId) {
+    public Optional<NflPlayerWeeklyStatsDto> getPlayerFullWeeklyStats(int week, UUID playerId) {
         String sql = sqlLoader.load("/stats/weekly/playerWeeklyStats.sql");
         try {
             return Optional.ofNullable(jdbc.queryForObject(sql, NflPlayerWeeklyStatsDto.ROW_MAPPER, week, playerId));
