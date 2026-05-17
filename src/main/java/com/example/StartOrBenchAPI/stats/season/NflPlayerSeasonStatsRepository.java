@@ -58,7 +58,7 @@ public class NflPlayerSeasonStatsRepository {
     /** Returns full season stats for all players on the given team in the given season. */
     public Optional<List<NflPlayerSeasonStatsDto>> getNflTeamPlayersSeasonStats(int nflTeamId, int season) {
 
-        String sql = sqlLoader.load("/stats/season/playerSeasonStatsSimplified.sql");
+        String sql = sqlLoader.load("/stats/season/nflTeamPlayersSeasonStats.sql");
         try {
             return Optional.of(jdbc.query(sql, NflPlayerSeasonStatsDto.ROW_MAPPER, nflTeamId, season));
         } catch (EmptyResultDataAccessException e) {

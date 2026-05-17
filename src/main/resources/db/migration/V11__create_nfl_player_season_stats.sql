@@ -17,11 +17,11 @@ create table if not exists nfl_player_season_stats
     passing_yards_after_catch int,
     passing_first_downs int,
     passing_epa numeric,
-    passing_2pt_conversions int,s
+    passing_2pt_conversions int,
     pacr numeric,
     dakota numeric,
     carries int,
-    rushing_yards int
+    rushing_yards int,
     rushing_tds int,
     rushing_fumbles int,
     rushing_fumbles_lost int,
