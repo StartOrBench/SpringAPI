@@ -17,7 +17,7 @@ public record NflWeeklyStatsSimplifiedDto(
 ) {
     public static final RowMapper<NflWeeklyStatsSimplifiedDto> ROW_MAPPER = (rs, rowNum) ->
             new NflWeeklyStatsSimplifiedDto(
-                    UUID.fromString(rs.getString("player_id")),
+                    rs.getObject("player_id", UUID.class),
                     rs.getString("full_name"),
                     rs.getString("position"),
                     rs.getString("team"),

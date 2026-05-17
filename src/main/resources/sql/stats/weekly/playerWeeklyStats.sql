@@ -48,8 +48,7 @@ SELECT
     w.fantasy_points,
     w.fantasy_points_ppr
 FROM nfl_player_weekly_stats w
-JOIN nfl_player_id_link idl ON idl.player_id = w.player_id
 WHERE w.season      = 2024
   AND w.week        = ?
   AND w.season_type = 'REG'
-  AND idl.sleeper_id = ?
+  AND w.player_id   = ?

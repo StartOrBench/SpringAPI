@@ -19,7 +19,6 @@ SELECT
     pw.fantasy_points                 AS prev_week_fantasy_points
 FROM nfl_player_weekly_stats w
 JOIN nfl_players p              ON p.player_id    = w.player_id
-JOIN nfl_player_id_link idl     ON idl.player_id  = p.player_id
 JOIN nfl_teams t                ON t.team_key     = p.team_key
 LEFT JOIN season_stats ss       ON ss.player_id   = w.player_id
 LEFT JOIN nfl_player_weekly_stats pw
@@ -30,4 +29,4 @@ LEFT JOIN nfl_player_weekly_stats pw
 WHERE w.season      = 2024
   AND w.week        = ?
   AND w.season_type = 'REG'
-  AND idl.sleeper_id = ?
+  AND w.player_id   = ?
