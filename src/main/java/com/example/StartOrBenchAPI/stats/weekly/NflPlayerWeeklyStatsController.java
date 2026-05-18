@@ -21,7 +21,7 @@ public class NflPlayerWeeklyStatsController {
         this.repo = repo;
     }
 
-    /** GET /stats/weekly/{week}/top_five — returns the top 5 fantasy performers for the given week. */
+    /** GET  /stats/weekly/{week}/top_five — returns the top 5 fantasy performers for the given week. */
     @GetMapping("/{week}/top_five")
     public ResponseEntity<List<NflWeeklyStatsSimplifiedDto>> topFiveByWeek(@PathVariable int week){
         try{
