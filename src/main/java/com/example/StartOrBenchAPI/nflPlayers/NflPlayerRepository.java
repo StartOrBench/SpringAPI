@@ -24,31 +24,31 @@ public class NflPlayerRepository {
 
     private static final RowMapper<NflPlayerSummaryDto> NFL_PLAYER_SUMMARY_MAPPER = (rs, rowNum) ->
             new NflPlayerSummaryDto(
-                    UUID.fromString(rs.getString("player_id")),
+                    rs.getObject("player_id", UUID.class),
                     rs.getString("full_name"),
                     rs.getString("position"),
                     rs.getBigDecimal("avg_fantasy_points"),
+                    rs.getBigDecimal("prev_week_fantasy_points"),
                     rs.getBigDecimal("total_fantasy_points"),
-                    rs.getBigDecimal("projected_fantasy_points"),
-                    rs.getBigDecimal("prev_week_fantasy_points")
+                    rs.getBigDecimal("projected_fantasy_points")
             );
 
     private static final RowMapper<NflPlayerDto> NFL_PLAYER_MAPPER = (rs, rowNum) ->
             new NflPlayerDto(
-                    (UUID) rs.getObject("player_id"),
+                    rs.getObject("player_id", UUID.class),
                     rs.getString("team_key"),
-                    (Integer) rs.getObject("number"),
+                    rs.getInt("number"),
                     rs.getString("first_name"),
                     rs.getString("last_name"),
                     rs.getString("full_name"),
                     rs.getString("position"),
                     rs.getString("pos_category"),
-                    (Boolean) rs.getObject("active"),
+                    rs.getBoolean("active"),
                     rs.getString("status"),
                     rs.getString("height"),
-                    (Integer) rs.getObject("weight"),
+                    rs.getInt("weight"),
                     rs.getObject("birthdate", LocalDate.class),
-                    (Integer) rs.getObject("experience"),
+                    rs.getInt("experience"),
                     rs.getString("headshot_url")
             );
 
