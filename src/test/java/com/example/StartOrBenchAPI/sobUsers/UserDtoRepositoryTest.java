@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -25,11 +26,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class UserDtoRepositoryTest {
 
-    @Mock
-    private JdbcTemplate jdbc;
-
-    @Mock
-    private SqlLoader sqlLoader;
+    @Mock private JdbcTemplate jdbc;
+    @Mock private SqlLoader sqlLoader;
+    @Mock private PasswordEncoder passwordEncoder;
 
     private UserRepository repo;
 
@@ -39,21 +38,21 @@ class UserDtoRepositoryTest {
     @BeforeEach
     void setUp() {
         when(sqlLoader.load(anyString())).thenReturn("");
-        repo = new UserRepository(jdbc, sqlLoader);
+        repo = new UserRepository(jdbc, sqlLoader, passwordEncoder);
     }
 
     private UserDto sampleUser() {
-        return new UserDto(USER_ID, "john@example.com", "John", "Doe", "johndoe", "secret", NOW, NOW);
+        return new UserDto(USER_ID, "john@example.com", "John", "Doe", "johndoe", "$2a$hashed", NOW, NOW);
     }
 
-    // --- findByLoginAndPassword ---
+    // --- findByLogin ---
 
     @Test
-    void findByLoginAndPassword_found_returnsUser() {
-        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
+    void findByLogin_found_returnsUser() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe")))
                 .thenReturn(List.of(sampleUser()));
 
-        Optional<UserDto> result = repo.findByLoginAndPassword("johndoe", "secret");
+        Optional<UserDto> result = repo.findByLogin("johndoe");
 
         assertThat(result).isPresent();
         assertThat(result.get().username()).isEqualTo("johndoe");
@@ -61,11 +60,11 @@ class UserDtoRepositoryTest {
     }
 
     @Test
-    void findByLoginAndPassword_notFound_returnsEmpty() {
-        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("wrong")))
+    void findByLogin_notFound_returnsEmpty() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("unknown"), eq("unknown")))
                 .thenReturn(List.of());
 
-        Optional<UserDto> result = repo.findByLoginAndPassword("johndoe", "wrong");
+        Optional<UserDto> result = repo.findByLogin("unknown");
 
         assertThat(result).isEmpty();
     }
@@ -93,10 +92,12 @@ class UserDtoRepositoryTest {
     @Test
     void createUser_success_returnsUser() {
         CreateUserRequest request = new CreateUserRequest("johndoe", "john@example.com", "John", "Doe", "secret");
+        String hashed = "$2a$hashed";
 
-        when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
+        when(passwordEncoder.encode("secret")).thenReturn(hashed);
+        when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq(hashed)))
                 .thenReturn(1);
-        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe"), eq("secret")))
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("johndoe"), eq("johndoe")))
                 .thenReturn(List.of(sampleUser()));
 
         Optional<UserDto> result = repo.createUser(request);
@@ -109,7 +110,8 @@ class UserDtoRepositoryTest {
     void createUser_jdbcThrows_returnsEmpty() {
         CreateUserRequest request = new CreateUserRequest("johndoe", "john@example.com", "John", "Doe", "secret");
 
-        when(jdbc.update(anyString(), eq("johndoe"), eq("john@example.com"), eq("John"), eq("Doe"), eq("secret")))
+        when(passwordEncoder.encode("secret")).thenReturn("$2a$hashed");
+        when(jdbc.update(anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenThrow(new RuntimeException("DB error"));
 
         Optional<UserDto> result = repo.createUser(request);
