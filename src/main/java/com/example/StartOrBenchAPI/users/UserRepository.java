@@ -1,10 +1,10 @@
 package com.example.StartOrBenchAPI.users;
 
-
+import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
-import com.example.StartOrBenchAPI.users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -13,57 +13,52 @@ import java.util.UUID;
 
 @Repository
 public class UserRepository {
+
     private final JdbcTemplate jdbc;
+    private final SqlLoader sqlLoader;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserRepository(JdbcTemplate jdbc){
+    public UserRepository(JdbcTemplate jdbc, SqlLoader sqlLoader, PasswordEncoder passwordEncoder) {
         this.jdbc = jdbc;
+        this.sqlLoader = sqlLoader;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    private static final RowMapper<User> USER_MAPPER = (rs, rowNum) ->
-            new User(
-                    (UUID)rs.getObject("user_id"),
-                    rs.getString("email"),
-                    rs.getString("first_name"),
-                    rs.getString("last_name"),
-                    rs.getString("username"),
-                    rs.getString("password"),
-                    rs.getTimestamp("created_at"),
-                    rs.getTimestamp("updated_at")
-            );
-
-    /** Returns the user matching the given username or email and password, or empty if not found. */
-    public Optional<User> findByLoginAndPassword(String login, String password){
-        List<User> results = jdbc.query(
-                "SELECT * FROM users  WHERE (username = ? OR email = ?) AND password = ?",
-                USER_MAPPER,
-                login,
-                login,
-                password
-        );
-        return results.stream().findFirst();
+    /** Returns the user matching the given login (username or email), or empty if not found. */
+    public Optional<UserDto> findByLogin(String login) {
+        String sql = sqlLoader.load("/users/findByUsername.sql");
+        return jdbc.query(sql, UserDto.ROW_MAPPER, login, login)
+                   .stream().findFirst();
     }
 
-    /** Inserts a new user and returns the created record, or empty if the insert fails. */
-    public Optional<User> createUser(CreateUserRequest request){
-        try{
-            jdbc.update(
-                    "INSERT INTO users (username, email, first_name, last_name, password) VALUES (?, ?, ?, ?, ?)",
-                    request.username(), request.email(), request.firstName(), request.lastName(), request.password()
-            );
-            return Optional.of(findByLoginAndPassword(request.username(), request.password()).orElseThrow());
-        }catch(Exception e){
+    /** Returns the role names assigned to the given user. */
+    public List<String> findRolesByUserId(UUID userId) {
+        String sql = sqlLoader.load("/users/findRolesByUserId.sql");
+        return jdbc.queryForList(sql, String.class, userId);
+    }
+
+    /** Inserts a new user with a hashed password, assigns ROLE_USER, and returns the created record. */
+    public Optional<UserDto> createUser(CreateUserRequest request) {
+        try {
+            String hashedPassword = passwordEncoder.encode(request.password());
+            String sql = sqlLoader.load("/users/createUser.sql");
+            jdbc.update(sql, request.username(), request.email(), request.firstName(), request.lastName(), hashedPassword);
+            Optional<UserDto> created = findByLogin(request.username());
+            created.ifPresent(user -> assignDefaultRole(user.Id()));
+            return created;
+        } catch (Exception e) {
             return Optional.empty();
         }
-
     }
 
     /** Returns true if a user with the given username or email already exists. */
     public boolean existsByUsernameOrEmail(String username, String email) {
-        List<User> results = jdbc.query(
-                "SELECT * FROM users WHERE username = ? OR email = ?",
-                USER_MAPPER,
-                username, email
-        );
-        return !results.isEmpty();
+        String sql = sqlLoader.load("/users/existsByUsernameOrEmail.sql");
+        return !jdbc.query(sql, UserDto.ROW_MAPPER, username, email).isEmpty();
+    }
+
+    private void assignDefaultRole(UUID userId) {
+        String sql = sqlLoader.load("/users/assignDefaultRole.sql");
+        jdbc.update(sql, userId);
     }
 }

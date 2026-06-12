@@ -1,5 +1,8 @@
 package com.example.StartOrBenchAPI.fantasy.rosters.dto;
 
+import org.springframework.jdbc.core.RowMapper;
+
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record FantasyRosterDto(
@@ -7,8 +10,20 @@ public record FantasyRosterDto(
         UUID rosterId,
         UUID playerId,
         UUID defId,
-        boolean is_starter,
-        java.time.OffsetDateTime createdAt,
-        java.time.OffsetDateTime updatedAt,
+        boolean isStarter,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
         String teamAbbr
-) {}
+) {
+    public static final RowMapper<FantasyRosterDto> ROW_MAPPER = (rs, rowNum) ->
+            new FantasyRosterDto(
+                    rs.getInt("id"),
+                    (UUID) rs.getObject("roster_id"),
+                    (UUID) rs.getObject("player_id"),
+                    (UUID) rs.getObject("def_id"),
+                    rs.getBoolean("is_starter"),
+                    rs.getObject("created_at", OffsetDateTime.class),
+                    rs.getObject("updated_at", OffsetDateTime.class),
+                    rs.getString("team_abbr")
+            );
+}

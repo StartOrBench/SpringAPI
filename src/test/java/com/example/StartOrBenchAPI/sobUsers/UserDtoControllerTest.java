@@ -1,0 +1,149 @@
+package com.example.StartOrBenchAPI.sobUsers;
+
+import com.example.StartOrBenchAPI.security.JwtUtil;
+import com.example.StartOrBenchAPI.security.UserDetailsServiceImpl;
+import com.example.StartOrBenchAPI.users.UserController;
+import com.example.StartOrBenchAPI.users.UserRepository;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(UserController.class)
+class UserDtoControllerTest {
+
+    @Autowired private MockMvc mockMvc;
+
+    @MockitoBean private UserRepository repo;
+    @MockitoBean private JwtUtil jwtUtil;
+    @MockitoBean private PasswordEncoder passwordEncoder;
+    @MockitoBean private UserDetailsServiceImpl userDetailsService;
+
+    private static final Timestamp NOW = Timestamp.from(Instant.now());
+    private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    private UserDto sampleUser() {
+        return new UserDto(USER_ID, "john@example.com", "John", "Doe", "johndoe", "$2a$hashed", NOW, NOW);
+    }
+
+    // --- /login ---
+
+    @Test
+    void login_validCredentials_returns200WithToken() throws Exception {
+        UserDto user = sampleUser();
+        when(repo.findByLogin("johndoe")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret", "$2a$hashed")).thenReturn(true);
+        when(repo.findRolesByUserId(USER_ID)).thenReturn(List.of("ROLE_USER"));
+        when(jwtUtil.generateToken(USER_ID.toString(), List.of("ROLE_USER"))).thenReturn("mock.jwt.token");
+
+        mockMvc.perform(post("/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"johndoe","password":"secret"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("mock.jwt.token"))
+                .andExpect(jsonPath("$.username").value("johndoe"))
+                .andExpect(jsonPath("$.email").value("john@example.com"));
+    }
+
+    @Test
+    void login_invalidCredentials_returns401() throws Exception {
+        when(repo.findByLogin("johndoe")).thenReturn(Optional.of(sampleUser()));
+        when(passwordEncoder.matches("wrong", "$2a$hashed")).thenReturn(false);
+
+        mockMvc.perform(post("/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"johndoe","password":"wrong"}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void login_unknownUser_returns401() throws Exception {
+        when(repo.findByLogin("ghost")).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"ghost","password":"any"}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // --- /register ---
+
+    @Test
+    void register_newUser_returns200() throws Exception {
+        when(repo.existsByUsernameOrEmail("johndoe", "john@example.com")).thenReturn(false);
+        when(repo.createUser(any())).thenReturn(Optional.of(sampleUser()));
+
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"johndoe",
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "password":"secret"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("johndoe"));
+    }
+
+    @Test
+    void register_duplicateUser_returns409() throws Exception {
+        when(repo.existsByUsernameOrEmail("johndoe", "john@example.com")).thenReturn(true);
+
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"johndoe",
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "password":"secret"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void register_createFails_returns401() throws Exception {
+        when(repo.existsByUsernameOrEmail(any(), any())).thenReturn(false);
+        when(repo.createUser(any())).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"johndoe",
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "password":"secret"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+}

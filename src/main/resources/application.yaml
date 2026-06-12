@@ -15,6 +15,11 @@ spring:
     init:
       mode: never  # set to "always" only if you want schema.sql/data.sql auto-run
 
+jwt:
+  # Replace with a strong random Base64-encoded 256-bit key in production
+  secret: U3RhcnRPckJlbmNoQVBJU2VjcmV0S2V5Rm9ySldUSFMyNTZBdXRoMjAyNCEh
+  expiration-ms: 86400000  # 24 hours
+
 logging:
   level:
     org.springframework.jdbc.core: INFO

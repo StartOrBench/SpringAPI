@@ -1,35 +1,51 @@
 package com.example.StartOrBenchAPI.users;
 
-
+import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginRequest;
-import com.example.StartOrBenchAPI.users.dto.User;
+import com.example.StartOrBenchAPI.users.dto.LoginResponse;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("")
 public class UserController {
-    private final UserRepository repo;
 
-    public UserController(UserRepository repo){
+    private final UserRepository repo;
+    private final JwtUtil jwtUtil;
+    private final PasswordEncoder passwordEncoder;
+
+    public UserController(UserRepository repo, JwtUtil jwtUtil, PasswordEncoder passwordEncoder) {
         this.repo = repo;
+        this.jwtUtil = jwtUtil;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
      * POST /login — authenticates a user by username or email + password.
-     * Returns 200 with the user on success, or 500 if credentials don't match.
+     * Returns 200 with a JWT and basic user info on success, or 401 on bad credentials.
      */
     @PostMapping("/login")
-    public ResponseEntity<User> login(@RequestBody LoginRequest body){
-        String login = body.login();
-        String password =  body.password();
-        return repo.findByLoginAndPassword(login, password)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.status(500).build());
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest body) {
+        return repo.findByLogin(body.login())
+                .filter(user -> passwordEncoder.matches(body.password(), user.password()))
+                .map(user -> {
+                    List<String> roles = repo.findRolesByUserId(user.Id());
+                    String token = jwtUtil.generateToken(user.Id().toString(), roles);
+                    return ResponseEntity.ok(new LoginResponse(
+                            token,
+                            user.Id(),
+                            user.username(),
+                            user.email(),
+                            user.firstName(),
+                            user.lastName()
+                    ));
+                })
+                .orElse(ResponseEntity.status(401).build());
     }
 
     /**
@@ -37,7 +53,7 @@ public class UserController {
      * Returns 409 if the username or email is already taken, or 401 if the insert fails.
      */
     @PostMapping("/register")
-    public ResponseEntity<User>register(@RequestBody CreateUserRequest body){
+    public ResponseEntity<UserDto> register(@RequestBody CreateUserRequest body) {
         if (repo.existsByUsernameOrEmail(body.username(), body.email())) {
             return ResponseEntity.status(409).build();
         }
