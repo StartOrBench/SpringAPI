@@ -3,7 +3,9 @@ package com.example.StartOrBenchAPI.config;
 import com.example.StartOrBenchAPI.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -18,6 +20,11 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@Profile("production")
+// @EnableMethodSecurity unlocks @PreAuthorize / @PostAuthorize on controller methods.
+// With this on, URL rules here handle coarse-grained access (route-level) and
+// @PreAuthorize handles fine-grained access (ownership checks, per-resource rules).
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
@@ -33,10 +40,31 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Public — no token required
                 .requestMatchers(HttpMethod.POST, "/login", "/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/players/**", "/teams/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/stats/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+
+                // --- Role-scoped rules go here (examples, currently commented out) ---
+                //
+                // Roles come from the JWT "roles" claim. JwtAuthenticationFilter converts them
+                // into GrantedAuthority objects before this filter chain runs.
+                // The roles stored in your DB (e.g. "ROLE_ADMIN") are written into the token
+                // at login and available here as-is.
+                //
+                // hasRole("ADMIN")      → matches authority "ROLE_ADMIN" (Spring prepends ROLE_)
+                // hasAuthority("ROLE_ADMIN") → exact string match, use when you store the full prefix
+                //
+                // Example: only ADMINs can hit any /admin/** route
+                // .requestMatchers("/admin/**").hasRole("ADMIN")
+                //
+                // Example: fantasy write operations require a logged-in USER
+                // .requestMatchers(HttpMethod.POST, "/fantasy/**").hasRole("USER")
+                // .requestMatchers(HttpMethod.PUT, "/fantasy/**").hasRole("USER")
+                // .requestMatchers(HttpMethod.DELETE, "/fantasy/**").hasRole("USER")
+                //
+                // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

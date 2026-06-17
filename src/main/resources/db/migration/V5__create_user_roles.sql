@@ -1,4 +1,4 @@
-CREATE TABLE user_roles(
+CREATE TABLE IF NOT EXISTS user_roles(
     user_id UUID NOT NULL,
     role_id BIGINT NOT NULL,
     assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

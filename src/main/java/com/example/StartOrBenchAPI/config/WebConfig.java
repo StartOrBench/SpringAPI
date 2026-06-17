@@ -1,9 +1,9 @@
 package com.example.StartOrBenchAPI.config;
 
 import org.springframework.context.annotation.Configuration;
-
-// CORS is configured in SecurityConfig via CorsConfigurationSource so that Spring Security
-// handles preflight requests before they reach the MVC layer.
+// Pretty sure this can be removed... going to look into it more though to make sure that we won't be using it
+// for anything else in the future.
 @Configuration
 public class WebConfig {
 }
+

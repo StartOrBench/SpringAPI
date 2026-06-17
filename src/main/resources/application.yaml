@@ -1,4 +1,6 @@
 spring:
+  profile:
+    active: production
   application:
     name: StartOrBenchAPI
   datasource:
@@ -6,18 +8,17 @@ spring:
     username: ${PGUSER:postgres}
     password: ${PGPASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
-
   flyway:
-    enabled: false
-
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
   # Optional but useful
   sql:
     init:
       mode: never  # set to "always" only if you want schema.sql/data.sql auto-run
-
 jwt:
   # Replace with a strong random Base64-encoded 256-bit key in production
-  secret: U3RhcnRPckJlbmNoQVBJU2VjcmV0S2V5Rm9ySldUSFMyNTZBdXRoMjAyNCEh
+  secret: ${JWTSECRET}
   expiration-ms: 86400000  # 24 hours
 
 logging:
