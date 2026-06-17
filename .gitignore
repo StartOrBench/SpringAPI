@@ -23,6 +23,8 @@ build/
 
 # ===== Spring Boot =====
 *.pid
+application-local.yaml
+application-local.yml
 
 # ===== Env / secrets =====
 .env

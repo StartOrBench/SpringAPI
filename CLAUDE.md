@@ -25,11 +25,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The app requires these to be set before running:
 
-| Variable | Description |
-|---|---|
-| `DB_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/yourdbname` |
-| `DB_USER` | Postgres username |
-| `DB_PASSWORD` | Postgres password |
+| Variable | Default | Description |
+|---|---|---|
+| `PGHOST` | `localhost` | Postgres host |
+| `PGPORT` | `5432` | Postgres port |
+| `PGDATABASE` | `startorbench` | Database name |
+| `PGUSER` | `postgres` | Postgres username |
+| `PGPASSWORD` | `postgres` | Postgres password |
+| `JWTSECRET` | *(required)* | Base64-encoded 256-bit JWT signing key — no default, app will not start without this |
 
 Flyway is currently **disabled** (`spring.flyway.enabled: false`). Database schema must be applied manually.
 

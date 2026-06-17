@@ -3,6 +3,9 @@ package com.example.StartOrBenchAPI.fantasy.rosters;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+// Needed for method-level security annotations:
+// import org.springframework.security.access.prepost.PreAuthorize;
+// import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +35,22 @@ public class FantasyRosterController {
     }
 
     /** GET /fantasy/rosters?userId={userId} — returns all roster entries belonging to the given user. */
+    // --- Method-level security example (ownership check) ---
+    // URL rules in SecurityConfig can only check role; they can't check "is this the right user's data".
+    // That's what @PreAuthorize is for. It runs after the URL rule passes.
+    //
+    // The JWT subject is the userId string (set in JwtUtil.generateToken).
+    // JwtAuthenticationFilter sets it as the Authentication principal, so
+    // @AuthenticationPrincipal resolves to that userId string.
+    //
+    // @PreAuthorize("hasRole('ADMIN') or #userId.toString() == principal")
+    // public List<FantasyRosterDto> getByUserId(@AuthenticationPrincipal String principal,
+    //                                           @RequestParam UUID userId) {
+    //     return repo.findByUserId(userId);
+    // }
+    //
+    // With the annotation above: ADMINs can read anyone's roster; regular users can only read their own.
+    // Without it (current state): any authenticated user can read any userId's roster.
     @GetMapping(params = "userId")
     public List<FantasyRosterDto> getByUserId(@RequestParam UUID userId) {
         return repo.findByUserId(userId);

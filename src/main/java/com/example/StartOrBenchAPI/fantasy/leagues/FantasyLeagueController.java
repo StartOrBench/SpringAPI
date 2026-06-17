@@ -22,4 +22,14 @@ public class FantasyLeagueController {
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
+
+    // New options / endpoints and services to create.
+
+    // Create New League
+
+    // Invite new player to League
+
+    // propose trade
+
+    // Accept / request / deny trades
 }

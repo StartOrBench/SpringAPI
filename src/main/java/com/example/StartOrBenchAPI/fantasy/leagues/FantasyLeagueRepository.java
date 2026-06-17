@@ -24,4 +24,16 @@ public class FantasyLeagueRepository {
         return jdbc.query(sql, FantasyLeagueDto.ROW_MAPPER, leagueId)
                .stream().findFirst();
     }
+
+    // New options / endpoints and services to create.
+
+    // Create New League
+
+    // Invite new player to League
+
+    // propose trade
+
+    // Accept / request / deny trades
+
+
 }
