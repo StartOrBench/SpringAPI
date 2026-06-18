@@ -1,6 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
-import com.example.StartOrBenchAPI.fantasy.leagues.ruleset.ScoringEngine;
+import com.example.StartOrBenchAPI.fantasy.ruleset.ScoringEngine;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -14,6 +14,8 @@ public class FantasyLeagueService {
     }
 
 
+
+    // TODO
     // New options / endpoints and services to create.
 
     // Create New League

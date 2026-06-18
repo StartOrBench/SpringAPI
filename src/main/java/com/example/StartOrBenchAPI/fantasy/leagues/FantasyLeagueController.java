@@ -1,6 +1,9 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.RulesetDto;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,13 +26,38 @@ public class FantasyLeagueController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // New options / endpoints and services to create.
-
     // Create New League
+    @PostMapping("/create")
+    public ResponseEntity<FantasyLeagueDto> createNewFantasyLeague(@RequestBody String leagueName){
+        //TODO
+        return null;
+    }
 
-    // Invite new player to League
 
-    // propose trade
+    // Update Leauge Information
+    //  this needs to be split into multiple options
+    //  i.e. update approval of a league player, delete / remove a player from a league
+    //  with proper permission scopes
+   @PutMapping("/update/{leagueId}")
+   public ResponseEntity<FantasyLeagueDto> updateFantasyLeague(@PathVariable Integer leagueId, @RequestBody RulesetDto ruleset){
 
-    // Accept / request / deny trades
+       //TODO
+        return null;
+   }
+
+    // invite player to leauge
+    // this must go through service layer and send out responses to all players on league for approval ( if flagged in rules )
+    @PutMapping("/invite/{leagueId}")
+    public ResponseEntity<FantasyLeagueDto> invitePlayerToLegue(@PathVariable Integer leagueId, @RequestBody String newUserEmail){
+        //TODO
+        return null;
+    }
+
+    // owner permission
+    @DeleteMapping("/{leagueId}")
+    public ResponseEntity<FantasyLeagueDto> deleteFantasyLeague(@PathVariable Integer leagueId){
+        //TODO
+        return null;
+    }
+
 }
