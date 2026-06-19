@@ -1,7 +1,7 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
-import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.FantasyTeamInfoDto;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +21,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class FantasyTeamRepositoryTest {
+class TeamInfoRepositoryTest {
 
     @Mock
     private JdbcTemplate jdbc;
@@ -29,7 +29,7 @@ class FantasyTeamRepositoryTest {
     @Mock
     private SqlLoader sqlLoader;
 
-    private FantasyTeamRepository repo;
+    private TeamInfoRepository repo;
 
     private static final UUID TEAM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -38,11 +38,11 @@ class FantasyTeamRepositoryTest {
     @BeforeEach
     void setUp() {
         when(sqlLoader.load(anyString())).thenReturn("");
-        repo = new FantasyTeamRepository(jdbc, sqlLoader);
+        repo = new TeamInfoRepository(jdbc, sqlLoader);
     }
 
-    private FantasyTeamInfoDto sampleTeam() {
-        return new FantasyTeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John", NOW, NOW);
+    private TeamInfoDto sampleTeam() {
+        return new TeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John");
     }
 
     @Test
@@ -50,7 +50,7 @@ class FantasyTeamRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(TEAM_ID)))
                 .thenReturn(List.of(sampleTeam()));
 
-        Optional<FantasyTeamInfoDto> result = repo.findById(TEAM_ID);
+        Optional<TeamInfoDto> result = repo.findById(TEAM_ID);
 
         assertThat(result).isPresent();
         assertThat(result.get().userTeamId()).isEqualTo(TEAM_ID);
@@ -65,7 +65,7 @@ class FantasyTeamRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(unknown)))
                 .thenReturn(List.of());
 
-        Optional<FantasyTeamInfoDto> result = repo.findById(unknown);
+        Optional<TeamInfoDto> result = repo.findById(unknown);
 
         assertThat(result).isEmpty();
     }
@@ -75,7 +75,7 @@ class FantasyTeamRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID)))
                 .thenReturn(List.of(sampleTeam()));
 
-        List<FantasyTeamInfoDto> results = repo.findByUserId(USER_ID);
+        List<TeamInfoDto> results = repo.findByUserId(USER_ID);
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).userTeamId()).isEqualTo(TEAM_ID);
@@ -86,7 +86,7 @@ class FantasyTeamRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID)))
                 .thenReturn(List.of());
 
-        List<FantasyTeamInfoDto> results = repo.findByUserId(USER_ID);
+        List<TeamInfoDto> results = repo.findByUserId(USER_ID);
 
         assertThat(results).isEmpty();
     }

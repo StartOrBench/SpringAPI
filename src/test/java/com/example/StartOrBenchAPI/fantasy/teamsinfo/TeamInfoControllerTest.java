@@ -1,6 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
-import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.FantasyTeamInfoDto;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -18,21 +18,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(FantasyTeamController.class)
-class FantasyTeamControllerTest {
+@WebMvcTest(TeamInfoController.class)
+class TeamInfoControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private FantasyTeamRepository repo;
+    private TeamInfoRepository repo;
 
     private static final UUID TEAM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final Timestamp NOW = Timestamp.from(Instant.now());
 
-    private FantasyTeamInfoDto sampleTeam() {
-        return new FantasyTeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John", NOW, NOW);
+    private TeamInfoDto sampleTeam() {
+        return new TeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John");
     }
 
     @Test
