@@ -6,7 +6,8 @@ create table if not exists fantasy_leagues(
     league_name varchar(100) not null,
     roster_size int not null,
     num_teams int not null,
-    league_rules int, --fk eventually
+    current_week int,
+    league_rules JSONB, --fk eventually
     draft_id bigint, --fk eventually
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
