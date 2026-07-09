@@ -42,7 +42,6 @@ public class FantasyLeagueRepository {
 
             jdbc.update(sql, request.toParamSource(), keyHolder, new String[]{"id"});
 
-
             long newId = Objects.requireNonNull(keyHolder.getKey()).longValue();
             return findById(newId);
 

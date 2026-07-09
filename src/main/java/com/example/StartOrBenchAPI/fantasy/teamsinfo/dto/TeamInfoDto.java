@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.fantasy.teamsinfo.dto;
 
 import org.springframework.jdbc.core.RowMapper;
 
+import java.math.BigInteger;
 import java.util.UUID;
 
 public record TeamInfoDto(

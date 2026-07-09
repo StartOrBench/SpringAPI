@@ -20,7 +20,7 @@ public class FantasyLeagueController {
 
     /** GET /fantasy/leagues/{leagueId} — returns the league, or 404 if not found. */
     @GetMapping("/{leagueId}")
-    public ResponseEntity<FantasyLeagueDto> getById(@PathVariable Integer leagueId) {
+    public ResponseEntity<FantasyLeagueDto> getById(@PathVariable Long leagueId) {
         return repo.findById(leagueId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

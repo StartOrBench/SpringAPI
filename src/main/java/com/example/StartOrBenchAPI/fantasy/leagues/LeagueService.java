@@ -21,7 +21,7 @@ public class LeagueService {
 
     // Create New League
     public Optional<FantasyLeagueDto> createNewLeague(CreateLeagueDto request){
-        if ( request.leagueName() == null || request.leagueName().isBlank()){
+        if ( request.leagueName() == null || request.leagueName().isBlank() ){
             throw new IllegalArgumentException("League name required");
         }
         return repo.createNewLeague(request);
@@ -41,5 +41,6 @@ public class LeagueService {
 
     //
 
+    // controller (CRUD operation)  -> service layer (business logic multiple repo calls etc. )  -> repo( sql logic )
 
 }
