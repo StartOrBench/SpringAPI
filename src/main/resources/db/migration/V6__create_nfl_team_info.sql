@@ -1,6 +1,7 @@
 
-create table if not exists nfl_team_info(
-                                            team_id uuid primary key default gen_random_uuid(),
+create table if not exists nfl_team_info
+(
+    team_id uuid primary key default gen_random_uuid(),
     team_key text unique,
     city text not null,
     nickname text not null,
@@ -22,4 +23,4 @@ create table if not exists nfl_team_info(
     wordmark_url text not null,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+);

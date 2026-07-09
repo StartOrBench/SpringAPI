@@ -1,11 +1,10 @@
-create table if not exists nfl_player_weekly_stats
+create table if not exists nfl_player_seasonal_stats
 (
     player_id UUID,
     season int,
-    week int,
-    season_type text,
     team text,
-    opponent_team text,
+    season_type text,
+    games int,
     completions int,
     attempts int,
     passing_yards int,
@@ -105,5 +104,5 @@ create table if not exists nfl_player_weekly_stats
     fantasy_points numeric,
     fantasy_points_ppr numeric,
     foreign key (player_id) references nfl_player_info (player_id),
-    primary key (player_id, season, week)
+    primary key (player_id, season)
     )
