@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -36,7 +37,7 @@ class NflTeamRepositoryTest {
 
     private NflTeamDto sampleTeam() {
         return new NflTeamDto(
-                "KC", 1, "Kansas City", "Chiefs", "Kansas City Chiefs",
+                "KC", UUID.randomUUID(), "Kansas City", "Chiefs", "Kansas City Chiefs",
                 "AFC", "West", 6, "Andy Reid",
                 "Matt Nagy", "Steve Spagnuolo", "Dave Toub",
                 "West Coast", "4-3",

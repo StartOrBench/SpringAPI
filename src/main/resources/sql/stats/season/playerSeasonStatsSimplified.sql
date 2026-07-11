@@ -7,9 +7,9 @@ SELECT
     s.attempts,
     s.passing_yards,
     s.passing_tds,
-    s.interceptions,
-    s.sacks,
-    s.sack_yards,
+    s.passing_interceptions,
+    s.sacks_suffered,
+    s.sack_yards_lost,
     s.sack_fumbles,
     s.passing_air_yards,
     s.passing_yards_after_catch,
@@ -28,6 +28,6 @@ SELECT
     s.special_teams_tds,
     s.fantasy_points,
     s.fantasy_points_ppr
-FROM nfl_player_season_stats s
+FROM nfl_player_seasonal_stats s
 WHERE s.season    = ?
   AND s.player_id = ?

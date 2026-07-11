@@ -17,7 +17,7 @@ SELECT
     ROUND(SUM(w.fantasy_points), 2)  AS total_fantasy_points,
     ps.proj_points                   AS projected_fantasy_points,
     pw.fantasy_points                AS prev_week_fantasy_points
-FROM nfl_players p
+FROM nfl_player_info p
 JOIN nfl_player_weekly_stats w
     ON p.player_id = w.player_id
     AND w.season = (SELECT season FROM current_season)

@@ -7,9 +7,9 @@ SELECT
     s.attempts,
     s.passing_yards,
     s.passing_tds,
-    s.interceptions,
-    s.sacks,
-    s.sack_yards,
+    s.passing_interceptions,
+    s.sacks_suffered,
+    s.sack_yards_lost,
     s.sack_fumbles,
     s.sack_fumbles_lost,
     s.passing_air_yards,
@@ -51,6 +51,6 @@ SELECT
     s.receiving_first_down_share,
     s.dom,
     s.fantasy_ppr_share
-FROM nfl_player_season_stats s
+FROM nfl_player_seasonal_stats s
 WHERE s.season    = ?
   AND s.player_id = ?

@@ -1,10 +1,8 @@
 package com.example.StartOrBenchAPI.fantasy.ruleset;
 
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.RosterPreset;
-import com.example.StartOrBenchAPI.fantasy.ruleset.enums.RulesetPreset;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.ScoringPreset;
 
-import static com.example.StartOrBenchAPI.fantasy.ruleset.enums.RulesetPreset.SUPERFLEX;
 
 public final class RulesetPresets {
 

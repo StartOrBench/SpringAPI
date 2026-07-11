@@ -7,9 +7,9 @@ SELECT
     s.attempts,
     s.passing_yards,
     s.passing_tds,
-    s.interceptions,
-    s.sacks,
-    s.sack_yards,
+    s.passing_interceptions,
+    s.sacks_suffered,
+    s.sack_yards_lost,
     s.sack_fumbles,
     s.sack_fumbles_lost,
     s.passing_air_yards,
@@ -51,9 +51,9 @@ SELECT
     s.receiving_first_down_share,
     s.dom,
     s.fantasy_ppr_share
-FROM nfl_player_season_stats s
-JOIN nfl_players p ON p.player_id = s.player_id
-JOIN nfl_teams t   ON t.team_key  = p.team_key
+FROM nfl_player_seasonal_stats s
+JOIN nfl_player_info p ON p.player_id = s.player_id
+JOIN nfl_team_info t   ON t.team_key  = p.team_key
 WHERE t.team_id = ?
   AND s.season  = ?
 ORDER BY s.fantasy_points DESC
