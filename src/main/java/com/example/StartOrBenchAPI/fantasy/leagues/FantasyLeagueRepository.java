@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.fantasy.leagues;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.NewLeagueDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -34,13 +35,13 @@ public class FantasyLeagueRepository {
      * Returns a FantasyLeagueDto
      * Expects a League CreateRequestDto as argument values
     **/
-    public Optional<FantasyLeagueDto> createNewLeague(CreateLeagueDto request){
+    public Optional<FantasyLeagueDto> createNewLeague(NewLeagueDto request){
         try {
             String sql = sqlLoader.load("/fantasy/leagues/createLeague.sql");
 
             KeyHolder keyHolder = new GeneratedKeyHolder();
 
-            jdbc.update(sql, request.toParamSource(), keyHolder, new String[]{"id"});
+            jdbc.update(sql, request.toParamSource(), keyHolder, new String[]{"league_id"});
 
             long newId = Objects.requireNonNull(keyHolder.getKey()).longValue();
             return findById(newId);
