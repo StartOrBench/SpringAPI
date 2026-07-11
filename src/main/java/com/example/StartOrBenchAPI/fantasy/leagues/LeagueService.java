@@ -28,7 +28,7 @@ public class LeagueService {
             throw new IllegalArgumentException("League name required");
         }
         BigInteger commissionerId = BigInteger.valueOf(1);
-       RulesetV1 rules = RulesetPresets.build(request.rosterPreset(), request.scoringPreset());
+        RulesetV1 rules = RulesetPresets.build(request.rosterPreset(), request.scoringPreset());
 
         NewLeagueDto newLeague = new NewLeagueDto(
             commissionerId,
