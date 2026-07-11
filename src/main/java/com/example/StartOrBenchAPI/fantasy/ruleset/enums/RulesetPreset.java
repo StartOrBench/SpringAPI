@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.fantasy.leagues.enums;
+package com.example.StartOrBenchAPI.fantasy.ruleset.enums;
 
 public enum RulesetPreset {
     STANDARD, PPR, HALF_PPR, SUPERFLEX
