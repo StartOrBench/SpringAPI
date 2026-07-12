@@ -5,5 +5,5 @@ SELECT
   off_scheme, def_scheme,
   color1, color2, color3, color4,
   logo_url
-FROM nfl_teams
+FROM nfl_team_info
 WHERE team_key = ?

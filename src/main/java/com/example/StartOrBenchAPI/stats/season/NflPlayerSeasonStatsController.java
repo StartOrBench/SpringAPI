@@ -39,7 +39,7 @@ public class NflPlayerSeasonStatsController {
 
     /** GET /stats/{season}/simplified/{nflTeamId} — returns simplified season stats for all players on the given team, or 404 if not found. */
     @GetMapping("/{season}/teamStats/simplified/{nflTeamId}")
-    public ResponseEntity<List<NflPlayerSimplifiedStatsDto>> nflTeamPlayersSimplifiedSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
+    public ResponseEntity<List<NflPlayerSimplifiedStatsDto>> nflTeamPlayersSimplifiedSeasonStats(@PathVariable UUID nflTeamId, @PathVariable int season){
         return repo.getNflTeamPlayersSimplifiedSeasonStats(nflTeamId, season)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -47,7 +47,7 @@ public class NflPlayerSeasonStatsController {
 
     /** GET /stats/{season}/{nflTeamId} — returns full season stats for all players on the given team, or 404 if not found. */
     @GetMapping("/{season}/teamStats/{nflTeamId}")
-    public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSeasonStats(@PathVariable int nflTeamId, @PathVariable int season){
+    public ResponseEntity<List<NflPlayerSeasonStatsDto>> nflTeamPlayersSeasonStats(@PathVariable UUID nflTeamId, @PathVariable int season){
         return repo.getNflTeamPlayersSeasonStats(nflTeamId, season)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

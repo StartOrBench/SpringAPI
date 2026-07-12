@@ -44,3 +44,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 }
+
+
+
+// fronted ( URL auth0, etc.. etc... ) google login -> recieve JWT -> CRUD (JWT) ->>>>> JWT decode it (URIL? ) AUth0 etc etc we're API here's this token is this person real
+
+// user { email, uname, role, etc. etc. }
+
+
+//

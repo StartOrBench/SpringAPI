@@ -2,12 +2,14 @@ package com.example.StartOrBenchAPI.nflteams.dto;
 
 import org.springframework.jdbc.core.RowMapper;
 
+import java.util.UUID;
+
 /**
  * Represents a single NFL team returned from the database.
  */
 public record NflTeamDto(
         String teamKey,
-        Integer teamId,
+        UUID teamId,
         String city,
         String nickname,
         String fullName,
@@ -29,7 +31,7 @@ public record NflTeamDto(
     public static final RowMapper<NflTeamDto> ROW_MAPPER = (rs, rowNum) ->
             new NflTeamDto(
                     rs.getString("team_key"),
-                    (Integer) rs.getObject("team_id"),
+                    (UUID) rs.getObject("team_id"),
                     rs.getString("city"),
                     rs.getString("nickname"),
                     rs.getString("full_name"),

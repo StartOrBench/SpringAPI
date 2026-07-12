@@ -1,7 +1,10 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.RulesetDto;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /** Handles HTTP requests for fantasy league data. */
@@ -10,26 +13,51 @@ import org.springframework.web.bind.annotation.*;
 public class FantasyLeagueController {
 
     private final FantasyLeagueRepository repo;
-
-    public FantasyLeagueController(FantasyLeagueRepository repo) {
+    private final LeagueService service;
+    public FantasyLeagueController(FantasyLeagueRepository repo, LeagueService service) {
         this.repo = repo;
+        this.service = service;
     }
 
     /** GET /fantasy/leagues/{leagueId} — returns the league, or 404 if not found. */
     @GetMapping("/{leagueId}")
-    public ResponseEntity<FantasyLeagueDto> getById(@PathVariable Integer leagueId) {
+    public ResponseEntity<FantasyLeagueDto> getById(@PathVariable Long leagueId) {
         return repo.findById(leagueId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // New options / endpoints and services to create.
-
     // Create New League
+    @PostMapping("/create")
+    public ResponseEntity<FantasyLeagueDto> createNewFantasyLeague(@RequestBody CreateLeagueDto request){
+        return service.createNewLeague(request)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
 
-    // Invite new player to League
+    // Update League Information
+    //  this needs to be split into multiple options
+    //  i.e. update approval of a league player, delete / remove a player from a league
+    //  with proper permission scopes
+   @PutMapping("/update/{leagueId}")
+   public ResponseEntity<FantasyLeagueDto> updateFantasyLeague(@PathVariable Integer leagueId, @RequestBody RulesetDto ruleset){
+       //TODO
+        return null;
+   }
 
-    // propose trade
+    // invite player to League
+    // this must go through service layer and send out responses to all players on league for approval ( if flagged in rules )
+    @PutMapping("/invite/{leagueId}")
+    public ResponseEntity<FantasyLeagueDto> invitePlayerToLeague(@PathVariable Integer leagueId, @RequestBody String newUserEmail){
+        //TODO
+        return null;
+    }
 
-    // Accept / request / deny trades
+    // owner permission
+    @DeleteMapping("/{leagueId}")
+    public ResponseEntity<FantasyLeagueDto> deleteFantasyLeague(@PathVariable Integer leagueId){
+        //TODO
+        return null;
+    }
+
 }

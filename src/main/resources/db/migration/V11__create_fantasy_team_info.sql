@@ -10,10 +10,12 @@ create table if not exists fantasy_team_info
     owner_name      varchar(255) not null,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+
     constraint fk_leagueid
-    foreign key (league_id) references fantasy_leagues(league_id),
+        foreign key (league_id) references fantasy_leagues(league_id),
     constraint fk_userid
-    foreign key (user_id) references users(user_id),
+        foreign key (user_id) references users(user_id),
+
     primary key (user_id, user_team_id)
     );
 

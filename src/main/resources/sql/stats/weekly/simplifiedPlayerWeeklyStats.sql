@@ -18,8 +18,8 @@ SELECT
     ss.total_fantasy_points,
     pw.fantasy_points                 AS prev_week_fantasy_points
 FROM nfl_player_weekly_stats w
-JOIN nfl_players p              ON p.player_id    = w.player_id
-JOIN nfl_teams t                ON t.team_key     = p.team_key
+JOIN nfl_player_info p          ON p.player_id    = w.player_id
+JOIN nfl_team_info t            ON t.team_key     = p.team_key
 LEFT JOIN season_stats ss       ON ss.player_id   = w.player_id
 LEFT JOIN nfl_player_weekly_stats pw
     ON pw.player_id   = w.player_id

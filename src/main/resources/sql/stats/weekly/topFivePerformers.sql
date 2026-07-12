@@ -25,8 +25,8 @@ SELECT
     ss.total_fantasy_points,
     pw.prev_week_fantasy_points
 FROM nfl_player_weekly_stats w
-JOIN nfl_players p        ON w.player_id = p.player_id
-JOIN nfl_teams t          ON p.team_key  = t.team_key
+JOIN nfl_player_info p    ON w.player_id = p.player_id
+JOIN nfl_team_info t      ON p.team_key  = t.team_key
 LEFT JOIN season_stats ss    ON w.player_id = ss.player_id
 LEFT JOIN prev_week_stats pw ON w.player_id = pw.player_id
 WHERE w.season      = 2024

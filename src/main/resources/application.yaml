@@ -1,17 +1,21 @@
 spring:
   profile:
     active: production
+
   application:
     name: StartOrBenchAPI
+
   datasource:
     url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:startorbench}
     username: ${PGUSER:postgres}
     password: ${PGPASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
+
   flyway:
     enabled: true
     baseline-on-migrate: true
     baseline-version: 0
+
   # Optional but useful
   sql:
     init:

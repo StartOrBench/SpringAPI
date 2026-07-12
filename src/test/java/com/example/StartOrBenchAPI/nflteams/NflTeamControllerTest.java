@@ -8,6 +8,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,7 +26,7 @@ class NflTeamControllerTest {
 
     private NflTeamDto sampleTeam() {
         return new NflTeamDto(
-                "KC", 1, "Kansas City", "Chiefs", "Kansas City Chiefs",
+                "KC", UUID.randomUUID(), "Kansas City", "Chiefs", "Kansas City Chiefs",
                 "AFC", "West", 6, "Andy Reid",
                 "Matt Nagy", "Steve Spagnuolo", "Dave Toub",
                 "West Coast", "4-3",

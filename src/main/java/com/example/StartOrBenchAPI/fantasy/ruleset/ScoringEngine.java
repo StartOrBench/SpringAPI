@@ -1,4 +1,4 @@
-package com.example.StartOrBenchAPI.fantasy.leagues.ruleset;
+package com.example.StartOrBenchAPI.fantasy.ruleset;
 
 import org.springframework.stereotype.Service;
 

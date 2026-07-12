@@ -1,7 +1,11 @@
-CREATE TABLE IF NOT EXISTS roles (
-    role_id   BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-    role_name TEXT NOT NULL UNIQUE
+create table if not exists roles
+(
+    role_id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE, -- 'ADMIN' 'USER' 'SERVICE'
+    description VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO roles (role_name) VALUES ('ROLE_USER'), ('ROLE_ADMIN')
-ON CONFLICT DO NOTHING;
+INSERT INTO roles (name, description) VALUES ('USER', 'Standard user'), ('ADMIN', 'Application administrator e.g. Developer or business manager'), ('SERVICE', 'AI tooling / prediction model role')
+    ON CONFLICT DO NOTHING;
+

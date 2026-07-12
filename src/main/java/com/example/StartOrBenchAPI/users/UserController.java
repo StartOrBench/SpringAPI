@@ -61,4 +61,29 @@ public class UserController {
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(401).build());
     }
+
+    /**
+     * GET /{userId} — get a user profile.
+     */
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<UserDto> getUserInfo(){
+
+        //TODO
+        return null;
+    }
+
+    /**
+     * PUT /user/update/{userId} — update a user
+     */
+    @PutMapping("/user/update/{userId}")
+    public ResponseEntity<UserDto> updateUser(@PathVariable Integer userId, @RequestBody UserDto updatedUserBody ){
+        // TODO
+        return null;
+    }
+
+
+
+
+
+
 }
