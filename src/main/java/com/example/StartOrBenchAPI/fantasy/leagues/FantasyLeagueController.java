@@ -1,11 +1,14 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
-import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.RulesetDto;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 /** Handles HTTP requests for fantasy league data. */
 @RestController
@@ -29,10 +32,15 @@ public class FantasyLeagueController {
 
     // Create New League
     @PostMapping("/create")
-    public ResponseEntity<FantasyLeagueDto> createNewFantasyLeague(@RequestBody CreateLeagueDto request){
-        return service.createNewLeague(request)
+    public ResponseEntity<FantasyLeagueDto> createNewFantasyLeague(
+            @AuthenticationPrincipal String commissionerId,
+            @Valid @RequestBody CreateLeagueDto request){
+
+        UUID commissionerUUID = UUID.fromString(commissionerId);
+
+        return service.createNewLeague(commissionerUUID, request)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElse(ResponseEntity.internalServerError().build());
     }
 
     // Update League Information

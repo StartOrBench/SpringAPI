@@ -24,7 +24,7 @@ public final class RulesetPresets {
 
         return switch (scoringPreset) {
             case HALF_PPR -> new ScoringConfig(1, 0.5);
-            case PPR -> new ScoringConfig(1, 1);
+            case FULL_PPR -> new ScoringConfig(1, 1);
             default -> new ScoringConfig(1, 0);
         };
     }
