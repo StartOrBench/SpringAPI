@@ -11,3 +11,8 @@ create table if not exists users
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+    -- This is because we need the commissioner_id in the fantasy league creation
+alter table fantasy_leagues
+    add constraint fk_fantasy_leagues_commissioner
+        foreign key (commissioner_id) references users(user_id);

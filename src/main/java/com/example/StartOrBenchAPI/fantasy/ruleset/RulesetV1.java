@@ -5,6 +5,7 @@ public record RulesetV1 (
         ScoringConfig scoring,
         RosterConfig roster
         // WaiverConfig waivers
-        // tradeConfig trades,
+        // tradeConfig trades
+
         // PlayoffConfig playoffs
 ){}
