@@ -1,7 +1,7 @@
 package com.example.StartOrBenchAPI.nflplayers;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
-import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,7 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
-import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,13 +38,10 @@ class NflPlayerRepositoryTest {
         repo = new NflPlayerRepository(jdbc, sqlLoader);
     }
 
-    private NflPlayerDto samplePlayer() {
-        return new NflPlayerDto(
-                PLAYER_ID, 1234, "KC", 15,
-                "Patrick", "Mahomes", "Patrick Mahomes",
-                "QB", "OFF", true, "Active",
-                "6'3\"", 230, LocalDate.of(1995, 9, 17),
-                7, "https://example.com/mahomes.png"
+    private NflPlayerSummaryDto samplePlayer() {
+        return new NflPlayerSummaryDto(
+                PLAYER_ID, "Patrick Mahomes", "QB",
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
         );
     }
 
@@ -53,11 +50,11 @@ class NflPlayerRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(PLAYER_ID)))
                 .thenReturn(List.of(samplePlayer()));
 
-        Optional<NflPlayerDto> result = repo.findById(PLAYER_ID);
+        Optional<NflPlayerSummaryDto> result = repo.findById(PLAYER_ID);
 
         assertThat(result).isPresent();
-        assertThat(result.get().playerId()).isEqualTo(PLAYER_ID);
-        assertThat(result.get().fullName()).isEqualTo("Patrick Mahomes");
+        assertThat(result.get().id()).isEqualTo(PLAYER_ID);
+        assertThat(result.get().name()).isEqualTo("Patrick Mahomes");
         assertThat(result.get().position()).isEqualTo("QB");
     }
 
@@ -67,7 +64,7 @@ class NflPlayerRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(unknown)))
                 .thenReturn(List.of());
 
-        Optional<NflPlayerDto> result = repo.findById(unknown);
+        Optional<NflPlayerSummaryDto> result = repo.findById(unknown);
 
         assertThat(result).isEmpty();
     }
@@ -77,10 +74,10 @@ class NflPlayerRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("%mahomes%")))
                 .thenReturn(List.of(samplePlayer()));
 
-        List<NflPlayerDto> results = repo.searchByName("mahomes");
+        List<NflPlayerSummaryDto> results = repo.searchByName("mahomes");
 
         assertThat(results).hasSize(1);
-        assertThat(results.get(0).fullName()).isEqualTo("Patrick Mahomes");
+        assertThat(results.get(0).name()).isEqualTo("Patrick Mahomes");
     }
 
     @Test
@@ -88,7 +85,7 @@ class NflPlayerRepositoryTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("%zzz%")))
                 .thenReturn(List.of());
 
-        List<NflPlayerDto> results = repo.searchByName("zzz");
+        List<NflPlayerSummaryDto> results = repo.searchByName("zzz");
 
         assertThat(results).isEmpty();
     }

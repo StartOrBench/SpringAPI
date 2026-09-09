@@ -11,5 +11,6 @@ public record RosterConfig (
         int superflex,     // QB/RB/WR/TE eligible — 0 in standard, 1 in superflex leagues
         int k,
         int def,
-        int maxRosterSize
+        int maxRosterSize,
+        int benchSize
 ){}

@@ -1,8 +1,10 @@
 package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(FantasyRosterController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class FantasyRosterControllerTest {
 
     @Autowired
@@ -26,13 +29,16 @@ class FantasyRosterControllerTest {
     @MockitoBean
     private FantasyRosterRepository repo;
 
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
     private static final UUID ROSTER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID   = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final OffsetDateTime NOW = OffsetDateTime.now();
 
     private FantasyRosterDto sampleEntry() {
-        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW);
+        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW, "KC");
     }
 
     @Test
