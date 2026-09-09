@@ -1,16 +1,33 @@
-create table if not exists fantasy_leagues(
-    /* want to keep this as imported from league hosting APIs so we
-     are not storing duplicate leagues*/
+create table if not exists fantasy_leagues
+(
     league_id bigint generated always as identity primary key,
+
     external_id bigint,
-    provider varchar(20), --e.g. 'SLEEPER', 'ESP' etc. null for native
+    provider varchar(20) not null default 'SOB',
+
+    commissioner_id uuid,
     season int not null,
     league_name varchar(100) not null,
+
+    visibility varchar(20) not null,
+    join_policy varchar(30) not null,
+
     roster_size int not null,
     num_teams int not null,
     current_week int,
-    league_rules JSONB, --fk eventually
-    draft_id bigint, --fk eventually
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+
+    league_rules jsonb not null,
+    draft_id bigint,
+
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+
+    constraint chk_visibility
+        check (visibility in ('PRIVATE', 'PUBLIC')),
+
+    constraint chk_join_policy
+        check (join_policy in ('OPEN', 'COMMISSIONER_INVITE')),
+
+    constraint uq_provider_league
+        unique (provider, external_id, season)
+);
