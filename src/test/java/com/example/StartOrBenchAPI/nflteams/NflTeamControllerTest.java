@@ -1,8 +1,10 @@
 package com.example.StartOrBenchAPI.nflteams;
 
+import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.nflteams.dto.NflTeamDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(NflTeamController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class NflTeamControllerTest {
 
     @Autowired
@@ -23,6 +26,9 @@ class NflTeamControllerTest {
 
     @MockitoBean
     private NflTeamRepository repo;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
 
     private NflTeamDto sampleTeam() {
         return new NflTeamDto(

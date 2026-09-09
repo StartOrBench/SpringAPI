@@ -1,13 +1,15 @@
 package com.example.StartOrBenchAPI.nflplayers;
 
-import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
+import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(NflPlayerController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class NflPlayerControllerTest {
 
     @Autowired
@@ -26,15 +29,15 @@ class NflPlayerControllerTest {
     @MockitoBean
     private NflPlayerRepository repo;
 
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    private NflPlayerDto samplePlayer() {
-        return new NflPlayerDto(
-                PLAYER_ID, 1234, "KC", 15,
-                "Patrick", "Mahomes", "Patrick Mahomes",
-                "QB", "OFF", true, "Active",
-                "6'3\"", 230, LocalDate.of(1995, 9, 17),
-                7, "https://example.com/mahomes.png"
+    private NflPlayerSummaryDto samplePlayer() {
+        return new NflPlayerSummaryDto(
+                PLAYER_ID, "Patrick Mahomes", "QB",
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
         );
     }
 
@@ -44,9 +47,8 @@ class NflPlayerControllerTest {
 
         mockMvc.perform(get("/players/" + PLAYER_ID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.fullName").value("Patrick Mahomes"))
-                .andExpect(jsonPath("$.position").value("QB"))
-                .andExpect(jsonPath("$.teamKey").value("KC"));
+                .andExpect(jsonPath("$.name").value("Patrick Mahomes"))
+                .andExpect(jsonPath("$.position").value("QB"));
     }
 
     @Test
@@ -70,7 +72,7 @@ class NflPlayerControllerTest {
 
         mockMvc.perform(get("/players").param("name", "mahomes"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].fullName").value("Patrick Mahomes"));
+                .andExpect(jsonPath("$[0].name").value("Patrick Mahomes"));
     }
 
     @Test

@@ -58,12 +58,10 @@ public class FantasyLeagueRepository {
             return Optional.empty();
         }
     }
-
     // Invite new player to League
 
     // propose trade
 
     // Accept / request / deny trades
-
 
 }

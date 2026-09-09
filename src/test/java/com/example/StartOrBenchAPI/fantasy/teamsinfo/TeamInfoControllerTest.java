@@ -1,8 +1,10 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
+import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TeamInfoController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class TeamInfoControllerTest {
 
     @Autowired
@@ -26,6 +29,9 @@ class TeamInfoControllerTest {
 
     @MockitoBean
     private TeamInfoRepository repo;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
 
     private static final UUID TEAM_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
