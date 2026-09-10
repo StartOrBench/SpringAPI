@@ -35,7 +35,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String userId = claims.getSubject();
                 List<?> rawRoles = claims.get("roles", List.class);
                 List<SimpleGrantedAuthority> authorities = rawRoles == null ? List.of() :
-                        rawRoles.stream().map(r -> new SimpleGrantedAuthority(r.toString())).toList();
+                        rawRoles.stream()
+                                .map(Object::toString)
+                                .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
+                                .map(SimpleGrantedAuthority::new)
+                                .toList();
                 UsernamePasswordAuthenticationToken auth =
                         new UsernamePasswordAuthenticationToken(userId, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(auth);

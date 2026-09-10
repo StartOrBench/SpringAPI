@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.sobUsers;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.UserRepository;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class UserDtoRepositoryTest {
@@ -117,5 +119,37 @@ class UserDtoRepositoryTest {
         Optional<UserDto> result = repo.createUser(request);
 
         assertThat(result).isEmpty();
+    }
+
+    // --- findOrCreateGoogleUser ---
+
+    @Test
+    void findOrCreateGoogleUser_existingSubject_returnsExistingUserWithoutInsert() {
+        GoogleUserIdentity identity = new GoogleUserIdentity(
+                "google-subject-123", "john@example.com", "John", "Doe");
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("google-subject-123")))
+                .thenReturn(List.of(sampleUser()));
+
+        Optional<UserDto> result = repo.findOrCreateGoogleUser(identity);
+
+        assertThat(result).contains(sampleUser());
+        verify(jdbc, org.mockito.Mockito.never()).update(
+                anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void findOrCreateGoogleUser_newSubject_createsUserAndAssignsDefaultRole() {
+        GoogleUserIdentity identity = new GoogleUserIdentity(
+                "google-subject-123", "john@example.com", "John", "Doe");
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("google-subject-123")))
+                .thenReturn(List.of(), List.of(sampleUser()));
+        when(jdbc.update(anyString(), eq("google-subject-123"), eq("john@example.com"),
+                eq("John"), eq("Doe"), eq("google_google-subject-123")))
+                .thenReturn(1);
+
+        Optional<UserDto> result = repo.findOrCreateGoogleUser(identity);
+
+        assertThat(result).contains(sampleUser());
+        verify(jdbc).update(anyString(), eq(USER_ID));
     }
 }

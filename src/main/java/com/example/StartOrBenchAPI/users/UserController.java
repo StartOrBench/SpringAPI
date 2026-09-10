@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.users;
 
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.users.dto.GoogleLoginRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginResponse;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
@@ -18,11 +19,14 @@ public class UserController {
     private final UserRepository repo;
     private final JwtUtil jwtUtil;
     private final PasswordEncoder passwordEncoder;
+    private final GoogleAuthService googleAuthService;
 
-    public UserController(UserRepository repo, JwtUtil jwtUtil, PasswordEncoder passwordEncoder) {
+    public UserController(UserRepository repo, JwtUtil jwtUtil, PasswordEncoder passwordEncoder,
+                          GoogleAuthService googleAuthService) {
         this.repo = repo;
         this.jwtUtil = jwtUtil;
         this.passwordEncoder = passwordEncoder;
+        this.googleAuthService = googleAuthService;
     }
 
     /**
@@ -32,7 +36,8 @@ public class UserController {
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest body) {
         return repo.findByLogin(body.login())
-                .filter(user -> passwordEncoder.matches(body.password(), user.password()))
+                .filter(user -> user.password() != null
+                        && passwordEncoder.matches(body.password(), user.password()))
                 .map(user -> {
                     List<String> roles = repo.findRolesByUserId(user.Id());
                     String token = jwtUtil.generateToken(user.Id().toString(), roles);
@@ -45,6 +50,13 @@ public class UserController {
                             user.lastName()
                     ));
                 })
+                .orElse(ResponseEntity.status(401).build());
+    }
+
+    @PostMapping("/oauth/google")
+    public ResponseEntity<LoginResponse> googleLogin(@RequestBody GoogleLoginRequest body) {
+        return googleAuthService.exchange(body.idToken())
+                .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.status(401).build());
     }
 
