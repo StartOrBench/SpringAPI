@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.users;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
+import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,7 +38,7 @@ public class UserRepository {
         return jdbc.queryForList(sql, String.class, userId);
     }
 
-    /** Inserts a new user with a hashed password, assigns ROLE_USER, and returns the created record. */
+    /** Inserts a new user with a hashed password, assigns USER, and returns the created record. */
     public Optional<UserDto> createUser(CreateUserRequest request) {
         try {
             String hashedPassword = passwordEncoder.encode(request.password());
@@ -49,6 +50,42 @@ public class UserRepository {
         } catch (Exception e) {
             return Optional.empty();
         }
+    }
+
+    /** Finds the internal account for a Google identity, creating it on first login. */
+    public Optional<UserDto> findOrCreateGoogleUser(GoogleUserIdentity identity) {
+        Optional<UserDto> existing = findByGoogleSubject(identity.subject());
+        if (existing.isPresent()) {
+            return existing;
+        }
+
+        try {
+            String username = "google_" + identity.subject();
+            String sql = sqlLoader.load("/users/createGoogleUser.sql");
+            int inserted = jdbc.update(
+                    sql,
+                    identity.subject(),
+                    identity.email(),
+                    identity.firstName(),
+                    identity.lastName(),
+                    username
+            );
+
+            Optional<UserDto> user = findByGoogleSubject(identity.subject());
+            if (inserted == 1) {
+                user.ifPresent(created -> assignDefaultRole(created.Id()));
+            }
+            return user;
+        } catch (Exception exception) {
+            return Optional.empty();
+        }
+    }
+
+    private Optional<UserDto> findByGoogleSubject(String googleSubject) {
+        String sql = sqlLoader.load("/users/findByGoogleSubject.sql");
+        return jdbc.query(sql, UserDto.ROW_MAPPER, googleSubject)
+                .stream()
+                .findFirst();
     }
 
     /** Returns true if a user with the given username or email already exists. */

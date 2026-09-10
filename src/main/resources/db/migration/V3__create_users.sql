@@ -5,7 +5,8 @@ create table if not exists users
     first_name     TEXT NOT NULL,
     last_name      TEXT NOT NULL,
     username       TEXT unique NOT NULL,
-    password       TEXT NOT NULL,
+    password       TEXT,
+    google_subject TEXT UNIQUE,
 
     -- For logging purposes
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),

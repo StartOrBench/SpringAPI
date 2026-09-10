@@ -25,6 +25,9 @@ jwt:
   secret: ${JWTSECRET}
   expiration-ms: 86400000  # 24 hours
 
+google:
+  client-id: ${GOOGLE_CLIENT_ID:}
+
 logging:
   level:
     org.springframework.jdbc.core: INFO
