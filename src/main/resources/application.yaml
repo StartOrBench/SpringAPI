@@ -6,9 +6,7 @@ spring:
     name: StartOrBenchAPI
 
   datasource:
-    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:startorbench}
-    username: ${PGUSER:postgres}
-    password: ${PGPASSWORD:postgres}
+    url: jdbc:${DATABASE_URL}
     driver-class-name: org.postgresql.Driver
 
   flyway:
