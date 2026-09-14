@@ -12,6 +12,9 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   flyway:
+    url: jdbc:postgresql://${PGHOST}:${PGPORT}/${PGDATABASE}
+    user: ${PGUSER}
+    password: ${PGPASSWORD}
     enabled: true
     baseline-on-migrate: true
     baseline-version: 0
