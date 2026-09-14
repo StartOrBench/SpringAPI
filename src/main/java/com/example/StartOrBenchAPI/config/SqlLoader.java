@@ -10,13 +10,14 @@ import java.io.IOException;
 public class SqlLoader {
 
     public String load(String path){
-     try{
+     try {
+        String normalizedPath = path.startsWith("/") ? path.substring(1) : path;
 
-        Resource resource = new ClassPathResource("sql/" + path);
+        Resource resource = new ClassPathResource("sql/" + normalizedPath);
         return new String(resource.getInputStream().readAllBytes());
 
-     }catch(IOException ex){
-         throw new RuntimeException("Unable to load SQL file: " + path);
+     } catch (IOException ex) {
+         throw new RuntimeException("Unable to load SQL file: " + path, ex);
      }
     }
 }
