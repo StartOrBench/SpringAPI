@@ -38,6 +38,7 @@ The application reads the following environment variables:
 | `PGUSER` | No | `postgres` | PostgreSQL username |
 | `PGPASSWORD` | No | `postgres` | PostgreSQL password |
 | `JWTSECRET` | Yes | None | Base64-encoded secret used to sign JWTs |
+| `GOOGLE_CLIENT_ID` | Yes for Google login | None | Google web client ID used to verify ID-token audience |
 
 Generate a suitable development JWT secret with:
 
@@ -55,6 +56,7 @@ From the `springapi` directory, set the required secret and start the applicatio
 
 ```bash
 export JWTSECRET="<generated-secret>"
+export GOOGLE_CLIENT_ID="<your-google-web-client-id>"
 ./mvnw spring-boot:run
 ```
 
@@ -65,7 +67,7 @@ If your PostgreSQL connection differs from the defaults, set the relevant `PG*` 
 1. Open the `springapi` directory as a Maven project.
 2. Open **Run > Edit Configurations**.
 3. Select the `StartOrBenchApiApplication` run configuration.
-4. Add `JWTSECRET` and any required `PG*` variables under **Environment variables**.
+4. Add `JWTSECRET`, `GOOGLE_CLIENT_ID`, and any required `PG*` variables under **Environment variables**.
 5. Run `StartOrBenchApiApplication`.
 
 At startup, Flyway automatically applies the migrations under `src/main/resources/db/migration`.

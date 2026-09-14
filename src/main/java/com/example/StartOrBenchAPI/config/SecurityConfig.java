@@ -41,7 +41,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Public — no token required
-                .requestMatchers(HttpMethod.POST, "/login", "/register").permitAll()
+                .requestMatchers(HttpMethod.POST, "/login", "/register", "/oauth/google").permitAll()
                 .requestMatchers(HttpMethod.GET, "/players/**", "/teams/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/stats/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
@@ -50,8 +50,8 @@ public class SecurityConfig {
                 //
                 // Roles come from the JWT "roles" claim. JwtAuthenticationFilter converts them
                 // into GrantedAuthority objects before this filter chain runs.
-                // The roles stored in your DB (e.g. "ROLE_ADMIN") are written into the token
-                // at login and available here as-is.
+                // Database roles are stored as USER/ADMIN/SERVICE. The JWT filter adds Spring's
+                // ROLE_ prefix when it builds GrantedAuthority objects.
                 //
                 // hasRole("ADMIN")      → matches authority "ROLE_ADMIN" (Spring prepends ROLE_)
                 // hasAuthority("ROLE_ADMIN") → exact string match, use when you store the full prefix

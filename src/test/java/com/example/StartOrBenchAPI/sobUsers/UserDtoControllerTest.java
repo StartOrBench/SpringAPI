@@ -3,7 +3,9 @@ package com.example.StartOrBenchAPI.sobUsers;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.security.UserDetailsServiceImpl;
 import com.example.StartOrBenchAPI.users.UserController;
+import com.example.StartOrBenchAPI.users.GoogleAuthService;
 import com.example.StartOrBenchAPI.users.UserRepository;
+import com.example.StartOrBenchAPI.users.dto.LoginResponse;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,7 @@ class UserDtoControllerTest {
     @MockitoBean private JwtUtil jwtUtil;
     @MockitoBean private PasswordEncoder passwordEncoder;
     @MockitoBean private UserDetailsServiceImpl userDetailsService;
+    @MockitoBean private GoogleAuthService googleAuthService;
 
     private static final Timestamp NOW = Timestamp.from(Instant.now());
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -86,6 +89,44 @@ class UserDtoControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"login":"ghost","password":"any"}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // --- /oauth/google ---
+
+    @Test
+    void googleLogin_validIdToken_returns200WithApplicationToken() throws Exception {
+        LoginResponse response = new LoginResponse(
+                "start-or-bench.jwt.token",
+                USER_ID,
+                "johndoe",
+                "john@example.com",
+                "John",
+                "Doe"
+        );
+        when(googleAuthService.exchange("google.id.token")).thenReturn(Optional.of(response));
+
+        mockMvc.perform(post("/oauth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idToken":"google.id.token"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("start-or-bench.jwt.token"))
+                .andExpect(jsonPath("$.userId").value(USER_ID.toString()))
+                .andExpect(jsonPath("$.username").value("johndoe"))
+                .andExpect(jsonPath("$.email").value("john@example.com"));
+    }
+
+    @Test
+    void googleLogin_invalidIdToken_returns401() throws Exception {
+        when(googleAuthService.exchange("invalid.google.token")).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/oauth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idToken":"invalid.google.token"}
                                 """))
                 .andExpect(status().isUnauthorized());
     }
