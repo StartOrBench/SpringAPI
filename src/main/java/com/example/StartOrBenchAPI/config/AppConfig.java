@@ -25,6 +25,6 @@ public class AppConfig {
         return new GoogleIdTokenVerifier.Builder(
                 new NetHttpTransport(),
                 GsonFactory.getDefaultInstance()
-        ).setAudience(List.of(googleClientId)).build();
+        ).setAudience(List.of(googleClientId.trim())).build();
     }
 }
