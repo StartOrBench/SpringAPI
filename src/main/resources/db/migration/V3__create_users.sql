@@ -17,3 +17,7 @@ create table if not exists users
 alter table fantasy_leagues
     add constraint fk_fantasy_leagues_commissioner
         foreign key (commissioner_id) references users(user_id);
+
+alter table users add column sleeper_username text unique;
+alter table users add column espn_swid text unique;
+alter table users add column espn_s2 text unique;
