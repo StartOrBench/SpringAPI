@@ -4,6 +4,7 @@ import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
@@ -39,7 +40,11 @@ public class UserRepository {
                    .stream().findFirst();
     }
 
-    /** Updates a user's profile fields and returns the updated record, or empty if the user doesn't exist. */
+    /**
+     * Updates a user's profile fields and returns the updated record, or empty if the user doesn't exist.
+     *
+     * @throws DuplicateKeyException if another user already has the given username (unique constraint).
+     */
     public Optional<UserDto> updateUser(UUID userId, UserDto updatedUser) {
         String sql = sqlLoader.load("/users/updateUser.sql");
         int rowsUpdated = jdbc.update(sql,

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -87,6 +89,17 @@ class UserDtoRepositoryTest {
                 .thenReturn(List.of());
 
         assertThat(repo.existsByUsernameOrEmail("newuser", "new@example.com")).isFalse();
+    }
+
+    // --- updateUser ---
+
+    @Test
+    void updateUser_duplicateUsername_propagatesDuplicateKeyException() {
+        UserDto updated = sampleUser();
+        when(jdbc.update(anyString(), eq("john@example.com"), eq("John"), eq("Doe"), eq("johndoe"), eq(USER_ID)))
+                .thenThrow(new DuplicateKeyException("duplicate username"));
+
+        assertThrows(DuplicateKeyException.class, () -> repo.updateUser(USER_ID, updated));
     }
 
     // --- createUser ---
