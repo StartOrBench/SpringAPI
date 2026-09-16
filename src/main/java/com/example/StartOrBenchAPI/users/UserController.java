@@ -6,6 +6,7 @@ import com.example.StartOrBenchAPI.users.dto.GoogleLoginRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginResponse;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -88,13 +89,18 @@ public class UserController {
 
     /**
      * PUT /user/update/{userId} — update a user's profile fields.
-     * Returns 200 with the updated user, or 404 if not found.
+     * Returns 200 with the updated user, 409 if the username is already taken by another user,
+     * or 404 if not found.
      */
     @PutMapping("/user/update/{userId}")
     public ResponseEntity<UserDto> updateUser(@PathVariable UUID userId, @RequestBody UserDto updatedUserBody) {
-        return repo.updateUser(userId, updatedUserBody)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        try {
+            return repo.updateUser(userId, updatedUserBody)
+                    .map(ResponseEntity::ok)
+                    .orElse(ResponseEntity.notFound().build());
+        } catch (DuplicateKeyException e) {
+            return ResponseEntity.status(409).build();
+        }
     }
 
 

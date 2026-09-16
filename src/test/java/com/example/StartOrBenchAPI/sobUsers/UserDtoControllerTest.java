@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,8 +24,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -188,5 +191,60 @@ class UserDtoControllerTest {
                                 }
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // --- /user/update/{userId} ---
+
+    @Test
+    void updateUser_newUsername_returns200() throws Exception {
+        when(repo.updateUser(eq(USER_ID), any())).thenReturn(Optional.of(sampleUser()));
+
+        mockMvc.perform(put("/user/update/" + USER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "username":"johndoe"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("johndoe"));
+    }
+
+    @Test
+    void updateUser_usernameTakenByAnotherUser_returns409() throws Exception {
+        when(repo.updateUser(eq(USER_ID), any()))
+                .thenThrow(new DuplicateKeyException("duplicate username"));
+
+        mockMvc.perform(put("/user/update/" + USER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "username":"takenname"
+                                }
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void updateUser_userNotFound_returns404() throws Exception {
+        when(repo.updateUser(eq(USER_ID), any())).thenReturn(Optional.empty());
+
+        mockMvc.perform(put("/user/update/" + USER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email":"john@example.com",
+                                  "firstName":"John",
+                                  "lastName":"Doe",
+                                  "username":"johndoe"
+                                }
+                                """))
+                .andExpect(status().isNotFound());
     }
 }
