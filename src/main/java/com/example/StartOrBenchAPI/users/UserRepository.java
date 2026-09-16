@@ -32,6 +32,25 @@ public class UserRepository {
                    .stream().findFirst();
     }
 
+    /** Returns the user matching the given id, or empty if not found. */
+    public Optional<UserDto> findById(UUID userId) {
+        String sql = sqlLoader.load("/users/findById.sql");
+        return jdbc.query(sql, UserDto.ROW_MAPPER, userId)
+                   .stream().findFirst();
+    }
+
+    /** Updates a user's profile fields and returns the updated record, or empty if the user doesn't exist. */
+    public Optional<UserDto> updateUser(UUID userId, UserDto updatedUser) {
+        String sql = sqlLoader.load("/users/updateUser.sql");
+        int rowsUpdated = jdbc.update(sql,
+                updatedUser.email(),
+                updatedUser.firstName(),
+                updatedUser.lastName(),
+                updatedUser.username(),
+                userId);
+        return rowsUpdated == 1 ? findById(userId) : Optional.empty();
+    }
+
     /** Returns the role names assigned to the given user. */
     public List<String> findRolesByUserId(UUID userId) {
         String sql = sqlLoader.load("/users/findRolesByUserId.sql");

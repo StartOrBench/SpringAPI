@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("")
@@ -75,22 +76,25 @@ public class UserController {
     }
 
     /**
-     * GET /{userId} — get a user profile.
+     * GET /user/{userId} — get a user profile.
+     * Returns 200 with the user, or 404 if not found.
      */
     @GetMapping("/user/{userId}")
-    public ResponseEntity<UserDto> getUserInfo(){
-
-        //TODO
-        return null;
+    public ResponseEntity<UserDto> getUserInfo(@PathVariable UUID userId) {
+        return repo.findById(userId)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     /**
-     * PUT /user/update/{userId} — update a user
+     * PUT /user/update/{userId} — update a user's profile fields.
+     * Returns 200 with the updated user, or 404 if not found.
      */
     @PutMapping("/user/update/{userId}")
-    public ResponseEntity<UserDto> updateUser(@PathVariable Integer userId, @RequestBody UserDto updatedUserBody ){
-        // TODO
-        return null;
+    public ResponseEntity<UserDto> updateUser(@PathVariable UUID userId, @RequestBody UserDto updatedUserBody) {
+        return repo.updateUser(userId, updatedUserBody)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
 
