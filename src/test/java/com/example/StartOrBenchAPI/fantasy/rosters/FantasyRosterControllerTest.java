@@ -80,6 +80,25 @@ class FantasyRosterControllerTest {
     }
 
     @Test
+    void getByUserIdAndTeamId_returnsTeamRosterEntries() throws Exception {
+        when(repo.findByUserIdAndRosterId(USER_ID, ROSTER_ID)).thenReturn(List.of(sampleEntry()));
+
+        mockMvc.perform(get("/fantasy/rosters/" + USER_ID + "/" + ROSTER_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].rosterId").value(ROSTER_ID.toString()));
+    }
+
+    @Test
+    void getByUserIdAndTeamId_noEntries_returnsEmptyList() throws Exception {
+        when(repo.findByUserIdAndRosterId(USER_ID, ROSTER_ID)).thenReturn(List.of());
+
+        mockMvc.perform(get("/fantasy/rosters/" + USER_ID + "/" + ROSTER_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
     void getByUserId_returnsAllRosterEntries() throws Exception {
         when(repo.findByUserId(USER_ID)).thenReturn(List.of(sampleEntry()));
 
