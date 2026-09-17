@@ -35,6 +35,14 @@ public class FantasyRosterController {
         return repo.findByRosterId(rosterId);
     }
 
+    /** GET /fantasy/rosters/{userId}/{teamId} — returns one user's roster for one fantasy team. */
+    @GetMapping("/{userId}/{teamId}")
+    public List<FantasyRosterDto> getByUserIdAndTeamId(
+            @PathVariable UUID userId,
+            @PathVariable UUID teamId) {
+        return repo.findByUserIdAndRosterId(userId, teamId);
+    }
+
     /** GET /fantasy/rosters?userId={userId} — returns all roster entries belonging to the given user. */
     // --- Method-level security example (ownership check) ---
     // URL rules in SecurityConfig can only check role; they can't check "is this the right user's data".

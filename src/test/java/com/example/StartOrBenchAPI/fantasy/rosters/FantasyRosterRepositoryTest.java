@@ -90,6 +90,27 @@ class FantasyRosterRepositoryTest {
     }
 
     @Test
+    void findByUserIdAndRosterId_returnsTeamRosterEntries() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(ROSTER_ID)))
+                .thenReturn(List.of(sampleEntry()));
+
+        List<FantasyRosterDto> results = repo.findByUserIdAndRosterId(USER_ID, ROSTER_ID);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).rosterId()).isEqualTo(ROSTER_ID);
+    }
+
+    @Test
+    void findByUserIdAndRosterId_noEntries_returnsEmptyList() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(ROSTER_ID)))
+                .thenReturn(List.of());
+
+        List<FantasyRosterDto> results = repo.findByUserIdAndRosterId(USER_ID, ROSTER_ID);
+
+        assertThat(results).isEmpty();
+    }
+
+    @Test
     void findByUserId_returnsAllEntriesAcrossTeams() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID)))
                 .thenReturn(List.of(sampleEntry()));

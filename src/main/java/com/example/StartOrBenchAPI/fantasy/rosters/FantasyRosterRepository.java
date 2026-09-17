@@ -34,6 +34,12 @@ public class FantasyRosterRepository {
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, rosterId);
     }
 
+    /** Returns roster entries for one fantasy team only when it belongs to the given user. */
+    public List<FantasyRosterDto> findByUserIdAndRosterId(UUID userId, UUID rosterId) {
+        String sql = sqlLoader.load("/fantasy/rosters/findByUserIdAndRosterId.sql");
+        return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, userId, rosterId);
+    }
+
     /** Returns all roster entries belonging to the given user UUID. */
     public List<FantasyRosterDto> findByUserId(UUID userId) {
         String sql = sqlLoader.load("/fantasy/rosters/findByUserId.sql");
