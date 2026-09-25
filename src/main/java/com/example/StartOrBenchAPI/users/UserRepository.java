@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.users;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
@@ -54,6 +55,12 @@ public class UserRepository {
                 updatedUser.username(),
                 userId);
         return rowsUpdated == 1 ? findById(userId) : Optional.empty();
+    }
+
+    /** Returns every league the given user has a team in. */
+    public List<FantasyLeagueDto> findLeaguesByUserId(UUID userId) {
+        String sql = sqlLoader.load("/users/findLeaguesByUserId.sql");
+        return jdbc.query(sql, FantasyLeagueDto.ROW_MAPPER, userId);
     }
 
     /** Returns the role names assigned to the given user. */

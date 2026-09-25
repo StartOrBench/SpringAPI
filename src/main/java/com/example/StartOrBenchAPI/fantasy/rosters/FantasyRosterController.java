@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 // Needed for method-level security annotations:
@@ -34,6 +35,14 @@ public class FantasyRosterController {
         return repo.findByRosterId(rosterId);
     }
 
+    /** GET /fantasy/rosters/{userId}/{teamId} — returns one user's roster for one fantasy team. */
+    @GetMapping("/{userId}/{teamId}")
+    public List<FantasyRosterDto> getByUserIdAndTeamId(
+            @PathVariable UUID userId,
+            @PathVariable UUID teamId) {
+        return repo.findByUserIdAndRosterId(userId, teamId);
+    }
+
     /** GET /fantasy/rosters?userId={userId} — returns all roster entries belonging to the given user. */
     // --- Method-level security example (ownership check) ---
     // URL rules in SecurityConfig can only check role; they can't check "is this the right user's data".
@@ -54,5 +63,15 @@ public class FantasyRosterController {
     @GetMapping(params = "userId")
     public List<FantasyRosterDto> getByUserId(@RequestParam UUID userId) {
         return repo.findByUserId(userId);
+    }
+
+    /**
+     * GET /fantasy/rosters?userId={userId}&leagueId={leagueId} — returns the roster (with player/defense
+     * names) for the given user's team in the given league. A user can own teams in multiple leagues, so
+     * both params are required to scope to a single team.
+     */
+    @GetMapping(params = {"userId", "leagueId"})
+    public List<RosterPlayerDto> getByUserIdAndLeagueId(@RequestParam UUID userId, @RequestParam Long leagueId) {
+        return repo.findByUserIdAndLeagueId(userId, leagueId);
     }
 }

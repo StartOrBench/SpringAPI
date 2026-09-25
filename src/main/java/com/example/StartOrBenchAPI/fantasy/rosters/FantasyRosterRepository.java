@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -33,9 +34,21 @@ public class FantasyRosterRepository {
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, rosterId);
     }
 
+    /** Returns roster entries for one fantasy team only when it belongs to the given user. */
+    public List<FantasyRosterDto> findByUserIdAndRosterId(UUID userId, UUID rosterId) {
+        String sql = sqlLoader.load("/fantasy/rosters/findByUserIdAndRosterId.sql");
+        return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, userId, rosterId);
+    }
+
     /** Returns all roster entries belonging to the given user UUID. */
     public List<FantasyRosterDto> findByUserId(UUID userId) {
         String sql = sqlLoader.load("/fantasy/rosters/findByUserId.sql");
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, userId);
+    }
+
+    /** Returns all roster entries (with player/defense names) for the given user's team in the given league. */
+    public List<RosterPlayerDto> findByUserIdAndLeagueId(UUID userId, Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/rosters/findByUserIdAndLeagueId.sql");
+        return jdbc.query(sql, RosterPlayerDto.ROW_MAPPER, userId, leagueId);
     }
 }
