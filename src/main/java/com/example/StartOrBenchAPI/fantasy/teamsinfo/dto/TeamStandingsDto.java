@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 
+import java.math.BigDecimal;
+
 /** One team's weekly standings, as sent by the third-party fantasy pipeline (snake_case keys). */
 public record TeamStandingsDto(
         @JsonProperty("league_id")        @NotNull Long leagueId,
@@ -13,5 +15,5 @@ public record TeamStandingsDto(
         @JsonProperty("owner_name")       @NotBlank String ownerName,
         @NotNull @PositiveOrZero Integer wins,
         @NotNull @PositiveOrZero Integer losses,
-        @JsonProperty("tot_points")       @NotNull Integer totPoints
+        @JsonProperty("tot_points")       @NotNull @PositiveOrZero BigDecimal totPoints
 ) {}
