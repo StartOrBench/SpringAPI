@@ -27,9 +27,16 @@ jwt:
   # Replace with a strong random Base64-encoded 256-bit key in production
   secret: ${JWTSECRET}
   expiration-ms: 86400000  # 24 hours
+  service-expiration-ms: 300000  # 5 minutes — short-lived SERVICE-role token for the Python stats/ML service
 
 google:
   client-id: ${GOOGLE_CLIENT_ID:}
+
+service-auth:
+  # High-entropy shared secret for HMAC-signing the Python stats/ML service's token exchange —
+  # set only on this app and that service, never committed, never sent over the wire in raw form.
+  secret: ${STATS_SERVICE_KEY}
+  tolerance-ms: 30000  # reject a signed timestamp older/newer than this (blocks replay of a captured request)
 
 logging:
   level:

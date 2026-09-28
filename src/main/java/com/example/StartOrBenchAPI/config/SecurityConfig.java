@@ -41,12 +41,12 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Public — no token required
-                .requestMatchers(HttpMethod.POST, "/login", "/register", "/oauth/google").permitAll()
+                .requestMatchers(HttpMethod.POST, "/login", "/register", "/oauth/google", "/service-auth/token").permitAll()
                 .requestMatchers(HttpMethod.GET, "/players/**", "/teams/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/stats/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
-                // --- Role-scoped rules go here (examples, currently commented out) ---
+                // --- Role-scoped rules ---
                 //
                 // Roles come from the JWT "roles" claim. JwtAuthenticationFilter converts them
                 // into GrantedAuthority objects before this filter chain runs.
@@ -63,6 +63,11 @@ public class SecurityConfig {
                 // .requestMatchers(HttpMethod.POST, "/fantasy/**").hasRole("USER")
                 // .requestMatchers(HttpMethod.PUT, "/fantasy/**").hasRole("USER")
                 // .requestMatchers(HttpMethod.DELETE, "/fantasy/**").hasRole("USER")
+                //
+                // The Python stats/ML service exchanges an HMAC-signed timestamp for a SERVICE-role
+                // token at POST /service-auth/token (see ServiceAuthController/Service), then uses
+                // it here — never ADMIN, never a user-ownership check, since it isn't a user.
+                .requestMatchers(HttpMethod.PUT, "/stats/projections/**").hasRole("SERVICE")
                 //
                 // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()
