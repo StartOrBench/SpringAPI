@@ -39,6 +39,20 @@ public class TeamInfoRepository {
         return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, userId);
     }
 
+    /** True if userId owns a team in the same league as the team identified by teamId. */
+    public boolean isLeagueMate(UUID userId, UUID teamId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/isLeagueMate.sql");
+        Boolean result = jdbc.queryForObject(sql, Boolean.class, userId, teamId);
+        return Boolean.TRUE.equals(result);
+    }
+
+    /** True if userId owns a team in the given league. */
+    public boolean isLeagueMember(UUID userId, Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/isLeagueMember.sql");
+        Boolean result = jdbc.queryForObject(sql, Boolean.class, userId, leagueId);
+        return Boolean.TRUE.equals(result);
+    }
+
     /** Returns number of fantasy_team_info records upserted. */
     public int upsertLeagueStandings(List<TeamStandingsDto> teams) {
         String sql = sqlLoader.load("/upserts/fantasy_standings_weekly.sql");
