@@ -25,11 +25,16 @@ public class JwtUtil {
     }
 
     public String generateToken(String userId, List<String> roles) {
+        return generateToken(userId, roles, expirationMs);
+    }
+
+    /** Same as {@link #generateToken(String, List)} but with a caller-supplied expiry, for tokens that shouldn't live as long as a normal user session (e.g. service-to-service tokens). */
+    public String generateToken(String subject, List<String> roles, long expirationMsOverride) {
         return Jwts.builder()
-                .subject(userId)
+                .subject(subject)
                 .claim("roles", roles)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expirationMs))
+                .expiration(new Date(System.currentTimeMillis() + expirationMsOverride))
                 .signWith(getSignKey())
                 .compact();
     }

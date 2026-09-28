@@ -83,4 +83,18 @@ public class NflPlayerWeeklyStatsController {
                 .orElse(ResponseEntity.notFound().build());
 
     }
+
+    /**
+     * GET /stats/weekly/{season}/{week}/all — returns full weekly stats for every player in the
+     * given season/week in one call (e.g. for bulk model-training data pulls), or 204 if none found.
+     */
+    @GetMapping("/{season}/{week}/all")
+    public ResponseEntity<List<NflPlayerWeeklyStatsDto>> allWeeklyPlayerStats(@PathVariable int season, @PathVariable int week) {
+        List<NflPlayerWeeklyStatsDto> stats = repo.getAllPlayerWeeklyStats(season, week);
+
+        if (stats.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(stats);
+    }
 }

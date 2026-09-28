@@ -9,6 +9,8 @@ import com.example.StartOrBenchAPI.users.dto.UserDto;
 import com.example.StartOrBenchAPI.users.dto.UserProfileDto;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
@@ -93,9 +95,14 @@ public class UserController {
      * PUT /user/update/{userId} — update a user's profile fields.
      * Returns 200 with the updated user, 409 if the username is already taken by another user,
      * or 404 if not found.
+     * Ownership check: only the account owner (or an ADMIN) may update a profile — see the
+     * commented example in FantasyRosterController for the pattern this follows.
      */
     @PutMapping("/user/update/{userId}")
-    public ResponseEntity<UserDto> updateUser(@PathVariable UUID userId, @RequestBody UserDto updatedUserBody) {
+    @PreAuthorize("hasRole('ADMIN') or #userId.toString() == principal")
+    public ResponseEntity<UserDto> updateUser(@AuthenticationPrincipal String principal,
+                                               @PathVariable UUID userId,
+                                               @RequestBody UserDto updatedUserBody) {
         try {
             return repo.updateUser(userId, updatedUserBody)
                     .map(ResponseEntity::ok)

@@ -59,4 +59,10 @@ public class NflPlayerWeeklyStatsRepository {
             return Optional.empty();
         }
     }
+
+    /** Returns full weekly stats for every player in the given season/week (REG season only). */
+    public List<NflPlayerWeeklyStatsDto> getAllPlayerWeeklyStats(int season, int week) {
+        String sql = sqlLoader.load("/stats/weekly/allPlayerWeeklyStats.sql");
+        return jdbc.query(sql, NflPlayerWeeklyStatsDto.ROW_MAPPER, season, week);
+    }
 }
