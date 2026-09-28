@@ -30,6 +30,12 @@ class TeamInfoControllerTest {
     @MockitoBean
     private TeamInfoRepository repo;
 
+    // The controller takes the service as well as the repository, so the slice
+    // needs both mocked or the context fails to start and every test in the
+    // class errors out.
+    @MockitoBean
+    private TeamInfoService service;
+
     @MockitoBean
     private JwtUtil jwtUtil;
 

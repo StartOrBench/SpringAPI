@@ -6,12 +6,21 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
-/** Handles HTTP requests for fantasy team info data. */
+/**
+ * Handles HTTP requests for fantasy team info data.
+ *
+ * Ownership model matches FantasyRosterController: a team belongs to a league, so any member of
+ * that league can view it, not just its owner. The userId-only lookup spans all of a user's
+ * leagues with nothing to scope by, so it stays self/ADMIN only.
+ */
 @RestController
 @RequestMapping("/fantasy/teams")
 public class TeamInfoController {
@@ -24,6 +33,8 @@ public class TeamInfoController {
     }
 
     /** GET /fantasy/teams/{userTeamId} — returns the team info, or 404 if not found. */
+    @PostAuthorize("returnObject.body == null or hasRole('ADMIN') "
+            + "or @teamInfoRepository.isLeagueMate(T(java.util.UUID).fromString(principal), returnObject.body.userTeamId())")
     @GetMapping("/{userTeamId}")
     public ResponseEntity<TeamInfoDto> getById(@PathVariable UUID userTeamId) {
         return repo.findById(userTeamId)
@@ -31,9 +42,13 @@ public class TeamInfoController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** GET /fantasy/teams?userId={userId} — returns all teams belonging to the given user. */
+    /**
+     * GET /fantasy/teams?userId={userId} — returns all teams belonging to the given user, across
+     * all of that user's leagues. Not league-scoped, so it stays self/ADMIN only.
+     */
+    @PreAuthorize("hasRole('ADMIN') or #userId.toString() == principal")
     @GetMapping(params = "userId")
-    public List<TeamInfoDto> getByUserId(@RequestParam UUID userId) {
+    public List<TeamInfoDto> getByUserId(@AuthenticationPrincipal String principal, @RequestParam UUID userId) {
         return repo.findByUserId(userId);
     }
 
