@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -36,6 +37,17 @@ public class NflPlayerWeeklyStatsRepository {
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Returns every regular-season week of fantasy scoring for a player, oldest week
+     * first, from the latest season in which they have at least two scored weeks. The
+     * id is bound twice — the query picks the season from the player's own rows before
+     * selecting them.
+     */
+    public List<NflPlayerPointsTrendDto> getPlayerPointsTrend(UUID playerId) {
+        String sql = sqlLoader.load("/stats/weekly/playerPointsTrend.sql");
+        return jdbc.query(sql, NflPlayerPointsTrendDto.ROW_MAPPER, playerId, playerId);
     }
 
     /** Returns full weekly stats for a player (by Sleeper ID) in the given week, or empty if not found. */
