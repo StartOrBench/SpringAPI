@@ -53,7 +53,8 @@ public class TeamInfoRepository {
                        .addValue("ownerName", t.ownerName()))
                 .toArray(SqlParameterSource[]::new);
         return namedJdbc.batchUpdate(sql, batch).length;
-      
+    }
+
     /** Creates the commissioner's team for a newly-created league. */
     public Optional<TeamInfoDto> createCommissionerTeam(Long leagueId, UUID userId, String teamName) {
         String sql = sqlLoader.load("/fantasy/teamsinfo/createCommissionerTeam.sql");
