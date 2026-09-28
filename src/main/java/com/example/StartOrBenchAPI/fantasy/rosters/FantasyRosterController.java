@@ -5,6 +5,12 @@ import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import org.springframework.dao.DataIntegrityViolationException;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 // Needed for method-level security annotations:
@@ -38,6 +44,14 @@ public class FantasyRosterController {
     @GetMapping(params = "rosterId")
     public List<FantasyRosterDto> getByRosterId(@RequestParam UUID rosterId) {
         return repo.findByRosterId(rosterId);
+    }
+
+    /** GET /fantasy/rosters/{userId}/{teamId} — returns one user's roster for one fantasy team. */
+    @GetMapping("/{userId}/{teamId}")
+    public List<FantasyRosterDto> getByUserIdAndTeamId(
+            @PathVariable UUID userId,
+            @PathVariable UUID teamId) {
+        return repo.findByUserIdAndRosterId(userId, teamId);
     }
 
     /** GET /fantasy/rosters?userId={userId} — returns all roster entries belonging to the given user. */
@@ -79,5 +93,15 @@ public class FantasyRosterController {
         {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    /**
+     * GET /fantasy/rosters?userId={userId}&leagueId={leagueId} — returns the roster (with player/defense
+     * names) for the given user's team in the given league. A user can own teams in multiple leagues, so
+     * both params are required to scope to a single team.
+     */
+    @GetMapping(params = {"userId", "leagueId"})
+    public List<RosterPlayerDto> getByUserIdAndLeagueId(@RequestParam UUID userId, @RequestParam Long leagueId) {
+        return repo.findByUserIdAndLeagueId(userId, leagueId);
     }
 }

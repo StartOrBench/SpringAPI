@@ -6,6 +6,7 @@ import com.example.StartOrBenchAPI.users.dto.GoogleLoginRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginRequest;
 import com.example.StartOrBenchAPI.users.dto.LoginResponse;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
+import com.example.StartOrBenchAPI.users.dto.UserProfileDto;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -77,12 +78,13 @@ public class UserController {
     }
 
     /**
-     * GET /user/{userId} — get a user profile.
-     * Returns 200 with the user, or 404 if not found.
+     * GET /user/{userId} — get a user profile, including every league they have a team in.
+     * Returns 200 with the profile, or 404 if not found.
      */
     @GetMapping("/user/{userId}")
-    public ResponseEntity<UserDto> getUserInfo(@PathVariable UUID userId) {
+    public ResponseEntity<UserProfileDto> getUserInfo(@PathVariable UUID userId) {
         return repo.findById(userId)
+                .map(user -> UserProfileDto.of(user, repo.findLeaguesByUserId(userId)))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -28,6 +29,9 @@ class FantasyRosterRepositoryTest {
     @Mock
     private SqlLoader sqlLoader;
 
+    @Mock
+    private NamedParameterJdbcTemplate namedJdbc;
+
     private FantasyRosterRepository repo;
 
     private static final UUID ROSTER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -38,7 +42,7 @@ class FantasyRosterRepositoryTest {
     @BeforeEach
     void setUp() {
         when(sqlLoader.load(anyString())).thenReturn("");
-        repo = new FantasyRosterRepository(jdbc, sqlLoader);
+        repo = new FantasyRosterRepository(jdbc, sqlLoader, namedJdbc);
     }
 
     private FantasyRosterDto sampleEntry() {
@@ -85,6 +89,27 @@ class FantasyRosterRepositoryTest {
                 .thenReturn(List.of());
 
         List<FantasyRosterDto> results = repo.findByRosterId(ROSTER_ID);
+
+        assertThat(results).isEmpty();
+    }
+
+    @Test
+    void findByUserIdAndRosterId_returnsTeamRosterEntries() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(ROSTER_ID)))
+                .thenReturn(List.of(sampleEntry()));
+
+        List<FantasyRosterDto> results = repo.findByUserIdAndRosterId(USER_ID, ROSTER_ID);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).rosterId()).isEqualTo(ROSTER_ID);
+    }
+
+    @Test
+    void findByUserIdAndRosterId_noEntries_returnsEmptyList() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(ROSTER_ID)))
+                .thenReturn(List.of());
+
+        List<FantasyRosterDto> results = repo.findByUserIdAndRosterId(USER_ID, ROSTER_ID);
 
         assertThat(results).isEmpty();
     }
