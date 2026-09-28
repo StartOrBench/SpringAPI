@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +38,30 @@ public class NflPlayerWeeklyStatsController {
             return ResponseEntity.badRequest().build();
         }
 
+    }
+
+    /**
+     * GET /stats/weekly/trend/{playerId} — every regular-season week of fantasy scoring
+     * for a player, oldest week first, or 204 if the player has no weekly rows.
+     *
+     * The season is the latest one the player has at least two scored weeks in, so a
+     * season that has only just kicked off falls back to the last one with form in it
+     * rather than returning a single point. Every row carries its `season`, so the
+     * caller can say which season it is showing.
+     *
+     * The literal `trend` segment takes precedence over the `{week}` variable in
+     * the route below it, so this doesn't collide with the per-week lookups.
+     */
+    @GetMapping("/trend/{playerId}")
+    public ResponseEntity<List<NflPlayerPointsTrendDto>> playerPointsTrend(@PathVariable UUID playerId){
+        List<NflPlayerPointsTrendDto> trend = repo.getPlayerPointsTrend(playerId);
+
+        if(trend.isEmpty()){
+            return ResponseEntity.noContent().build();
+        }
+        else{
+            return ResponseEntity.ok(trend);
+        }
     }
 
     /** GET /stats/weekly/simple/{week}/{playerId} — returns simplified weekly stats for a player, or 404 if not found. */
