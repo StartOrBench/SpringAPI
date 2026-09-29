@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
+import java.math.BigDecimal;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ class TeamInfoControllerTest {
     private static final Timestamp NOW = Timestamp.from(Instant.now());
 
     private TeamInfoDto sampleTeam() {
-        return new TeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John");
+        return new TeamInfoDto(TEAM_ID, USER_ID, 42L, BigDecimal.valueOf(100), 5, 3, "My Team", "John");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
+import java.math.BigDecimal;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +43,7 @@ class TeamInfoRepositoryTest {
     }
 
     private TeamInfoDto sampleTeam() {
-        return new TeamInfoDto(TEAM_ID, USER_ID, 42L, 100, 5, 3, "My Team", "John");
+        return new TeamInfoDto(TEAM_ID, USER_ID, 42L, BigDecimal.valueOf(100), 5, 3, "My Team", "John");
     }
 
     @Test
