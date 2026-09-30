@@ -72,8 +72,9 @@ named params) — no string-concatenated SQL anywhere in the codebase.
 | `serviceauth` | `POST /service-auth/token` | Public; exchanges an HMAC-signed timestamp for a short-lived SERVICE-role JWT — see Service auth below |
 | `users` | `POST /login`, `POST /register`, `POST /oauth/google`, `GET /user/{userId}`, `PUT /user/update/{userId}` | Passwords are BCrypt-hashed (`PasswordEncoder`); Google OAuth creates/links an account via `google_subject` |
 | `fantasy/leagues` | `GET /fantasy/leagues/{id}`, `POST /fantasy/leagues/create` | `update`, `invite`, and `DELETE` are unimplemented stubs (`return null` — TODO) |
-| `fantasy/rosters` | `GET /fantasy/rosters/{id}`, `?rosterId=`, `/{userId}/{teamId}`, `?userId=`, `?userId=&leagueId=` | See authorization model below |
-| `fantasy/teamsinfo` | `GET /fantasy/teams/{userTeamId}`, `?userId=`, `POST /fantasy/teams/standings/batch` | Batch endpoint upserts 3rd-party weekly standings, all-or-nothing via `@Transactional` |
+| `fantasy/rosters` | `GET /fantasy/rosters/{id}`, `?rosterId=`, `/{userId}/{teamId}`, `?userId=`, `?userId=&leagueId=`, `POST /fantasy/rosters/batch` | See authorization model below. Batch endpoint replaces 3rd-party rosters; `hasRole('SERVICE')` only |
+| `fantasy/teamsinfo` | `GET /fantasy/teams/{userTeamId}`, `?userId=`, `POST /fantasy/teams/standings/batch` | Batch endpoint upserts 3rd-party weekly standings, all-or-nothing via `@Transactional`; `hasRole('SERVICE')` only |
+| `thirdparty` | `POST /import` | Links the caller's Sleeper or ESPN account and imports its leagues — see Third-party provider clients below |
 | `fantasy/trades` | `POST /trades/request/{leagueId}` | Unimplemented stub (`return null` — TODO) |
 | `fantasy/ruleset` | *(no controller)* | `RulesetV1`/`RulesetPresets`/`ScoringEngine` — shared scoring/roster config used by `LeagueService` |
 
@@ -123,37 +124,35 @@ The Python service isn't a user — it has no `users` row and must never authent
 
 ### Third-party provider clients (`thirdparty` package)
 
-Outbound HTTP calls (importing a user's team from Sleeper/ESPN/etc — the team lives on that
-provider's site, not ours) use `RestClient`, not `RestTemplate` or `WebClient`: it's synchronous
-(matches this app's stack — there's no reactive/webflux anywhere), and ships in
-`spring-boot-starter-web` already, so no new dependency. `config/RestClientConfig.java` provides a
-shared `RestClient.Builder` bean with explicit connect/read timeouts — there's no other outbound
-call anywhere else in the app to inherit sane timeout defaults from, so a provider client must set
-its own.
+`POST /import` (`ThirdPartyImportController` → `ThirdPartyImportService`) links the logged-in user's
+provider account and imports its leagues:
+- Sleeper: `{"provider":"sleeper","sleeperUsername":"..."}` — one username covers every league that
+  season.
+- ESPN: `{"provider":"espn","espnLeagueId":123,"swid":"...","espnS2":"..."}` — one league per import;
+  ESPN has no "list my leagues" call. ESPN only checks `espn_s2` for access; the SWID identifies which
+  team is the user's.
+- Blank account fields fall back to the user's saved profile (`users.sleeper_username`, `espn_swid`,
+  `espn_s2`, via `UserRepository.findProviderAccount` — kept off `UserDto` so the cookie is never
+  serialized). The ESPN league id never does. The season comes from `thirdparty.season`.
+- Order matters: fetch first, then save the account to the profile (so a bad username/cookie is
+  never saved; the unique constraints turn "already linked by another user" into a 409), then write
+  each league in its own transaction (`ThirdPartyImportRepository.importLeague`) so one bad league
+  doesn't roll back the rest. The service itself is deliberately not `@Transactional` — no DB
+  connection is held during provider HTTP.
+- Whoever imports the account claims its team (`upsertTeam` sets `user_id` for the team owned by the
+  importing account and keeps other teams' existing links).
 
-Each provider (`"SLEEPER"`, `"ESPN"`, ...) implements `thirdparty/FantasyProviderClient` and is
-picked up automatically by `FantasyProviderClientFactory` (Spring injects every implementation into
-a `List<FantasyProviderClient>`, no switch statement to maintain). `providerName()` must match
-`fantasy_leagues.provider`. Implementations translate that provider's own JSON into the neutral
-`thirdparty/dto/Imported*Dto` records — the service/repository layers above this boundary never see
-provider-specific shapes.
+Outbound calls use `RestClient` with the shared `config/RestClientConfig` builder (explicit
+timeouts). Each provider implements `FantasyProviderClient` and is picked up by
+`FantasyProviderClientFactory`; `providerName()` must match `fantasy_leagues.provider`, which is
+**lowercase** (`"sleeper"`, `"espn"`) because the Python pipeline writes and filters on lowercase.
+Clients translate provider JSON into the neutral `thirdparty/dto/Imported*Dto` records, and report
+failures as `ResponseStatusException` (404 unknown user/league, 400 bad ESPN cookies, 502 provider
+down) with a user-safe reason, which the controller returns as `{"error": ...}`.
 
-**The DB schema already anticipates this feature** — built out further than any Java code that uses
-it yet:
-- `fantasy_leagues.provider` / `external_id`, `fantasy_team_info.provider_team_id` — the
-  provider/external-id columns this whole feature keys off.
-- `nfl_player_id_link` — cross-reference table from our internal `player_id` to every provider's own
-  player id (`sleeper_id`, `espn_id`, `yahoo_id`, ...), indexed per provider. This is how a
-  provider's roster gets translated to our internal player UUIDs.
-- `sql/upserts/fantasy_leagues_import.sql` — a full transactional import script (insert league →
-  look up id → unlink stale team → per team: upsert team, clear roster, insert roster) already
-  written, not yet called by any Java code. Whoever builds the actual import flow should use this
-  file rather than writing new SQL for it.
-- `sql/upserts/fantasy_rosters_daily.sql` — same idea for a future scheduled daily roster refresh;
-  needs `@EnableScheduling`, which doesn't exist in the app yet.
-- ESPN specifically needs per-user cookie auth for private leagues (`users.espn_swid`/`espn_s2`,
-  already in the schema, unused) — Sleeper's API is public/keyless, so a Sleeper client is the
-  simpler first implementation.
-
-As of this writing, only the interface/factory/config scaffolding above exists — no concrete
-provider client, no import controller/service, and no real HTTP call happens anywhere yet.
+Import SQL lives in `sql/thirdparty/` (one statement per file, named params); player ids map to ours
+through `nfl_player_id_link` (`sleeper_id` / `espn_id`) and defenses through `nfl_defenses` by team
+abbreviation. The daily roster and weekly standings refreshes stay in the Python pipeline
+(`database_local/pipeline/thirdpartyfantasy.py`), which posts to the `SERVICE`-only batch endpoints;
+the standings batch also carries each league's `current_week` from the provider. Keep
+`fantasy_standings_weekly.sql` to one statement — it's batched per team.
