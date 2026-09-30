@@ -4,6 +4,7 @@ import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.users.UserRepository;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
+import com.example.StartOrBenchAPI.users.dto.ProviderAccountDto;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -164,5 +165,51 @@ class UserDtoRepositoryTest {
 
         assertThat(result).contains(sampleUser());
         verify(jdbc).update(anyString(), eq(USER_ID));
+    }
+
+    // --- provider accounts (third-party import) ---
+
+    @Test
+    void findProviderAccount_found_returnsAccount() {
+        ProviderAccountDto account = new ProviderAccountDto("zang173", "SWID-1", "s2");
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID))).thenReturn(List.of(account));
+
+        assertThat(repo.findProviderAccount(USER_ID)).contains(account);
+    }
+
+    @Test
+    void findProviderAccount_notFound_returnsEmpty() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID))).thenReturn(List.of());
+
+        assertThat(repo.findProviderAccount(USER_ID)).isEmpty();
+    }
+
+    @Test
+    void updateSleeperUsername_userExists_returnsTrue() {
+        when(jdbc.update(anyString(), eq("zang173"), eq(USER_ID))).thenReturn(1);
+
+        assertThat(repo.updateSleeperUsername(USER_ID, "zang173")).isTrue();
+    }
+
+    @Test
+    void updateSleeperUsername_takenByAnotherUser_throwsDuplicateKey() {
+        when(jdbc.update(anyString(), eq("zang173"), eq(USER_ID))).thenThrow(new DuplicateKeyException("uq"));
+
+        assertThrows(DuplicateKeyException.class, () -> repo.updateSleeperUsername(USER_ID, "zang173"));
+    }
+
+    @Test
+    void updateEspnCredentials_userExists_returnsTrue() {
+        when(jdbc.update(anyString(), eq("SWID-1"), eq("s2"), eq(USER_ID))).thenReturn(1);
+
+        assertThat(repo.updateEspnCredentials(USER_ID, "SWID-1", "s2")).isTrue();
+        verify(sqlLoader).load("/users/updateEspnCredentials.sql");
+    }
+
+    @Test
+    void updateEspnCredentials_noSuchUser_returnsFalse() {
+        when(jdbc.update(anyString(), eq("SWID-1"), eq("s2"), eq(USER_ID))).thenReturn(0);
+
+        assertThat(repo.updateEspnCredentials(USER_ID, "SWID-1", "s2")).isFalse();
     }
 }

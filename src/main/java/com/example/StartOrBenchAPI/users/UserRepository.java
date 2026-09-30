@@ -4,6 +4,7 @@ import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
+import com.example.StartOrBenchAPI.users.dto.ProviderAccountDto;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -55,6 +56,34 @@ public class UserRepository {
                 updatedUser.username(),
                 userId);
         return rowsUpdated == 1 ? findById(userId) : Optional.empty();
+    }
+
+    /** Returns the third-party accounts the user has linked (Sleeper username, ESPN cookies), or empty if no such user. */
+    public Optional<ProviderAccountDto> findProviderAccount(UUID userId) {
+        String sql = sqlLoader.load("/users/findProviderAccount.sql");
+        return jdbc.query(sql, ProviderAccountDto.ROW_MAPPER, userId)
+                   .stream().findFirst();
+    }
+
+    /**
+     * Saves the user's Sleeper username. Returns false if the user doesn't exist.
+     *
+     * @throws DuplicateKeyException if another user already linked that Sleeper account (unique constraint).
+     */
+    public boolean updateSleeperUsername(UUID userId, String sleeperUsername) {
+        String sql = sqlLoader.load("/users/updateSleeperUsername.sql");
+        return jdbc.update(sql, sleeperUsername, userId) == 1;
+    }
+
+    /**
+     * Saves the user's ESPN cookies, which the Python pipeline reuses to refresh their ESPN leagues daily.
+     * Returns false if the user doesn't exist.
+     *
+     * @throws DuplicateKeyException if another user already linked that ESPN account (unique constraint).
+     */
+    public boolean updateEspnCredentials(UUID userId, String espnSwid, String espnS2) {
+        String sql = sqlLoader.load("/users/updateEspnCredentials.sql");
+        return jdbc.update(sql, espnSwid, espnS2, userId) == 1;
     }
 
     /** Returns every league the given user has a team in. */
