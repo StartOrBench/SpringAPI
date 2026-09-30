@@ -32,6 +32,9 @@ class FantasyRosterControllerTest {
     @MockitoBean
     private JwtUtil jwtUtil;
 
+    @MockitoBean
+    private FantasyRosterService service;
+
     private static final UUID ROSTER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID   = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
