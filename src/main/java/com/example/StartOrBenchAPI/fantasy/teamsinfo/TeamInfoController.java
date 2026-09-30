@@ -54,7 +54,8 @@ public class TeamInfoController {
 
     /** POST /fantasy/teams/standings/batch — upserts weekly standings for 3rd party fantasy leagues.
      * Body is a bare JSON array of teams. Returns the number of rows upserted, or 400 if the list is
-     * empty, a team is invalid, or a league_id doesn't exist.
+     * empty, a team is invalid, or a league_id doesn't exist. Restricted to the SERVICE role in SecurityConfig —
+     * only the Python pipeline writes these.
      */
     @PostMapping("/standings/batch")
     public ResponseEntity<Integer> postLeagueStandingsBatch(

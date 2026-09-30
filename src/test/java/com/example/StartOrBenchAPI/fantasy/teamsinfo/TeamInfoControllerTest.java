@@ -2,11 +2,13 @@ package com.example.StartOrBenchAPI.fantasy.teamsinfo;
 
 import java.math.BigDecimal;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamStandingsDto;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -16,8 +18,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,5 +97,32 @@ class TeamInfoControllerTest {
         mockMvc.perform(get("/fantasy/teams").param("userId", USER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void postLeagueStandingsBatch_bindsCurrentWeek() throws Exception {
+        when(service.updateLeagueStandings(anyList())).thenReturn(1);
+
+        mockMvc.perform(post("/fantasy/teams/standings/batch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"league_id": 1, "provider_team_id": 3, "provider_user_id": "996141837163364352",
+                                  "team_name": "RB University", "owner_name": "zang173",
+                                  "wins": 4, "losses": 2, "tot_points": 411, "current_week": 4}]"""))
+                .andExpect(status().isOk());
+
+        verify(service).updateLeagueStandings(List.of(
+                new TeamStandingsDto(1L, 3, "RB University", "zang173", 4, 2, BigDecimal.valueOf(411), 4)));
+    }
+
+    @Test
+    void postLeagueStandingsBatch_nonPositiveWeek_returns400() throws Exception {
+        mockMvc.perform(post("/fantasy/teams/standings/batch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                [{"league_id": 1, "provider_team_id": 3, "team_name": "RB University",
+                                  "owner_name": "zang173", "wins": 4, "losses": 2, "tot_points": 411,
+                                  "current_week": 0}]"""))
+                .andExpect(status().isBadRequest());
     }
 }
