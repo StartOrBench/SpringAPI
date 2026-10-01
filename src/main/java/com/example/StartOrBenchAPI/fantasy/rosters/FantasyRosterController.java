@@ -1,7 +1,16 @@
 package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,9 +33,11 @@ import java.util.UUID;
 @RequestMapping("/fantasy/rosters")
 public class FantasyRosterController {
     private final FantasyRosterRepository repo;
+    private final FantasyRosterService service;
 
-    public FantasyRosterController(FantasyRosterRepository repo) {
+    public FantasyRosterController(FantasyRosterRepository repo, FantasyRosterService service) {
         this.repo = repo;
+        this.service = service;
     }
 
     /** GET /fantasy/rosters/{id} — returns the roster entry by surrogate ID, or 404 if not found. */
@@ -65,6 +76,25 @@ public class FantasyRosterController {
     @GetMapping(params = "userId")
     public List<FantasyRosterDto> getByUserId(@AuthenticationPrincipal String principal, @RequestParam UUID userId) {
         return repo.findByUserId(userId);
+    }
+
+    /** POST /fantasy/rosters/batch — replaces daily rosters for 3rd party fantasy leagues.
+     * Body is a bare JSON array of roster rows, one per player. Every roster_id in the batch is cleared and
+     * refilled; rosters not in the batch are untouched. Returns the number of rows inserted, or 400 if the list
+     * is empty, a row is invalid, or a roster/player/defense id doesn't exist.
+     */
+    @PostMapping("/batch")
+    public ResponseEntity<Integer> postLeagueRosterBatch(
+            @RequestBody @NotEmpty List<@Valid RosterUpdateDto> rosters)
+    {
+        try
+        {
+            return ResponseEntity.ok(service.replaceFantasyRosters(rosters));
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     /**

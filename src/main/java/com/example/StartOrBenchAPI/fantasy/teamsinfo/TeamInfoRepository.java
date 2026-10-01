@@ -9,7 +9,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,10 +22,10 @@ public class TeamInfoRepository {
     private final SqlLoader sqlLoader;
     private final NamedParameterJdbcTemplate namedJdbc;
 
-    public TeamInfoRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
+    public TeamInfoRepository(JdbcTemplate jdbc, SqlLoader sqlLoader, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
         this.sqlLoader = sqlLoader;
-        this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
+        this.namedJdbc = namedJdbc;
     }
 
     /** Returns the fantasy team info matching the given UUID, or empty if not found. */
@@ -53,7 +55,11 @@ public class TeamInfoRepository {
         return Boolean.TRUE.equals(result);
     }
 
-    /** Returns number of fantasy_team_info records upserted. */
+    /**
+     * Upserts every team's standings, then sets each league's current_week to the week its rows carry.
+     * Must run inside a transaction so the standings and weeks land together.
+     * Returns number of fantasy_team_info records upserted.
+     */
     public int upsertLeagueStandings(List<TeamStandingsDto> teams) {
         String sql = sqlLoader.load("/upserts/fantasy_standings_weekly.sql");
         SqlParameterSource[] batch = teams.stream().map(
@@ -66,7 +72,22 @@ public class TeamInfoRepository {
                        .addValue("teamName", t.teamName())
                        .addValue("ownerName", t.ownerName()))
                 .toArray(SqlParameterSource[]::new);
-        return namedJdbc.batchUpdate(sql, batch).length;
+        int upserted = namedJdbc.batchUpdate(sql, batch).length;
+
+        // every row of a league carries the same week, so one update per league is enough
+        Map<Long, Integer> weekByLeague = new LinkedHashMap<>();
+        teams.stream()
+                .filter(t -> t.currentWeek() != null)
+                .forEach(t -> weekByLeague.put(t.leagueId(), t.currentWeek()));
+        if (!weekByLeague.isEmpty()) {
+            SqlParameterSource[] weeks = weekByLeague.entrySet().stream()
+                    .map(e -> new MapSqlParameterSource()
+                            .addValue("leagueId", e.getKey())
+                            .addValue("currentWeek", e.getValue()))
+                    .toArray(SqlParameterSource[]::new);
+            namedJdbc.batchUpdate(sqlLoader.load("/upserts/fantasy_leagues_current_week.sql"), weeks);
+        }
+        return upserted;
     }
 
     /** Creates the commissioner's team for a newly-created league. */

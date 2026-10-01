@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
+import java.math.BigDecimal;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.NewLeagueDto;
@@ -73,7 +74,7 @@ class LeagueServiceTest {
                 .thenReturn(Optional.of(league()));
         when(teamInfoRepo.createCommissionerTeam(42L, COMMISSIONER_ID, "Commissioner's Team"))
                 .thenReturn(Optional.of(new TeamInfoDto(
-                        TEAM_ID, COMMISSIONER_ID, 42L, 0, 0, 0, "Commissioner's Team", "commissioner"
+                        TEAM_ID, COMMISSIONER_ID, 42L, BigDecimal.ZERO, 0, 0, "Commissioner's Team", "commissioner"
                 )));
 
         Optional<FantasyLeagueDto> result = service.createNewLeague(COMMISSIONER_ID, request());

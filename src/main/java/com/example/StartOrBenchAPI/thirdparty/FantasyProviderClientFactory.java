@@ -9,7 +9,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Resolves the right FantasyProviderClient for a given provider string (e.g. "SLEEPER", matching
+ * Resolves the right FantasyProviderClient for a given provider string (e.g. "sleeper", matching
  * fantasy_leagues.provider). Adding a new provider is writing one new @Component implementing
  * FantasyProviderClient — Spring collects every implementation into the List this class is
  * constructed with automatically, so nothing here needs to change.

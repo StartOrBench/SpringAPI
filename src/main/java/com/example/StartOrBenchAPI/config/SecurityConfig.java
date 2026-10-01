@@ -68,6 +68,9 @@ public class SecurityConfig {
                 // token at POST /service-auth/token (see ServiceAuthController/Service), then uses
                 // it here — never ADMIN, never a user-ownership check, since it isn't a user.
                 .requestMatchers(HttpMethod.PUT, "/stats/projections/**").hasRole("SERVICE")
+                // Third-party league refresh from the Python pipeline (thirdpartyfantasy.py) — each call
+                // replaces every roster / standings row it names, so no user may hit these.
+                .requestMatchers(HttpMethod.POST, "/fantasy/rosters/batch", "/fantasy/teams/standings/batch").hasRole("SERVICE")
                 //
                 // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()

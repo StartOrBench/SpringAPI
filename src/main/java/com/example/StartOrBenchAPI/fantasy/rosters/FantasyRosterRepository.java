@@ -3,7 +3,11 @@ package com.example.StartOrBenchAPI.fantasy.rosters;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -15,10 +19,12 @@ import java.util.UUID;
 public class FantasyRosterRepository {
     private final JdbcTemplate jdbc;
     private final SqlLoader sqlLoader;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public FantasyRosterRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
+    public FantasyRosterRepository(JdbcTemplate jdbc, SqlLoader sqlLoader, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
         this.sqlLoader = sqlLoader;
+        this.namedJdbc = namedJdbc;
     }
 
     /** Returns the roster entry matching the given surrogate ID, or empty if not found. */
@@ -50,5 +56,28 @@ public class FantasyRosterRepository {
     public List<RosterPlayerDto> findByUserIdAndLeagueId(UUID userId, Long leagueId) {
         String sql = sqlLoader.load("/fantasy/rosters/findByUserIdAndLeagueId.sql");
         return jdbc.query(sql, RosterPlayerDto.ROW_MAPPER, userId, leagueId);
+    }
+
+    /**
+     * Replaces every roster in the batch: clears each distinct roster_id once, then inserts all rows.
+     * Must run inside a transaction so a failed insert can't leave a roster empty.
+     * Returns number of fantasy_rosters records inserted.
+     */
+    public int replaceFantasyRosters(List<RosterUpdateDto> rows) {
+        SqlParameterSource[] clears = rows.stream()
+                .map(RosterUpdateDto::rosterId)
+                .distinct()
+                .map(rosterId -> new MapSqlParameterSource("rosterId", rosterId))
+                .toArray(SqlParameterSource[]::new);
+        namedJdbc.batchUpdate(sqlLoader.load("/upserts/fantasy_rosters_clear.sql"), clears);
+
+        SqlParameterSource[] inserts = rows.stream().map(
+                        r -> new MapSqlParameterSource()
+                                .addValue("rosterId", r.rosterId())
+                                .addValue("playerId", r.playerId())
+                                .addValue("defId", r.defId())
+                                .addValue("isStarter", r.isStarter()))
+                .toArray(SqlParameterSource[]::new);
+        return namedJdbc.batchUpdate(sqlLoader.load("/upserts/fantasy_rosters_insert.sql"), inserts).length;
     }
 }

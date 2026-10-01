@@ -29,6 +29,10 @@ jwt:
   expiration-ms: 86400000  # 24 hours
   service-expiration-ms: 300000  # 5 minutes — short-lived SERVICE-role token for the Python stats/ML service
 
+thirdparty:
+  # NFL season the account import pulls (Sleeper leagues, ESPN league).
+  season: ${THIRDPARTY_SEASON:2026}
+
 google:
   client-id: ${GOOGLE_CLIENT_ID:}
 

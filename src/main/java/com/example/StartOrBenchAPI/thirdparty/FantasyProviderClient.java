@@ -1,21 +1,21 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
-import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
-
-import java.util.Optional;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
 
 /**
- * Contract every third-party fantasy provider integration implements (Sleeper, ESPN, ...). Kept
- * deliberately small for now — one method — since the point of this interface is the shape of the
- * boundary between "provider-specific HTTP + JSON" and "everything above it," not the full surface
- * a real import will eventually need. Add methods here once a concrete implementation needs them.
+ * Contract every third-party fantasy provider integration implements (Sleeper, ESPN, ...). It marks the
+ * boundary between "provider-specific HTTP + JSON" and everything above it: implementations fetch and
+ * translate, and never touch the database.
  *
- * providerName() must match the value stored in fantasy_leagues.provider for that provider (e.g.
- * "SLEEPER"), since that's the column FantasyProviderClientFactory resolves clients by.
+ * providerName() must match the value stored in fantasy_leagues.provider for that provider (lowercase,
+ * e.g. "sleeper"), since that's the column FantasyProviderClientFactory resolves clients by and the Python
+ * pipeline filters on.
  */
 public interface FantasyProviderClient {
 
     String providerName();
 
-    Optional<ImportedLeagueDto> fetchLeague(String externalId, int season);
+    /** Fetches every league the request covers for the season. The request is already filled from the profile. */
+    ImportedAccountDto fetchAccount(ImportRequestDto request, int season);
 }

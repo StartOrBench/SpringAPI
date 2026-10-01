@@ -1,0 +1,214 @@
+package com.example.StartOrBenchAPI.thirdparty;
+
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * ESPN's unofficial fantasy v3 API — the same endpoint the Python espn_api library wraps. Private leagues
+ * need the user's SWID and espn_s2 cookies, and there's no "list my leagues" call, so each import is one
+ * league id. Ports espn_fetch_clean.clean_espn_league.
+ */
+@Component
+public class EspnClient implements FantasyProviderClient {
+
+    private static final Logger log = LoggerFactory.getLogger(EspnClient.class);
+    private static final String LEAGUE_URL = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}"
+            + "/segments/0/leagues/{leagueId}?view=mTeam&view=mRoster&view=mSettings&view=mStatus";
+
+    private static final int BENCH_SLOT = 20;
+    private static final int IR_SLOT = 21;
+
+    // espn_api.football.constant.PRO_TEAM_MAP; d/st player ids are -(16000 + proTeamId)
+    private static final Map<Integer, String> PRO_TEAM_MAP = Map.ofEntries(
+            Map.entry(1, "ATL"), Map.entry(2, "BUF"), Map.entry(3, "CHI"), Map.entry(4, "CIN"),
+            Map.entry(5, "CLE"), Map.entry(6, "DAL"), Map.entry(7, "DEN"), Map.entry(8, "DET"),
+            Map.entry(9, "GB"), Map.entry(10, "TEN"), Map.entry(11, "IND"), Map.entry(12, "KC"),
+            Map.entry(13, "LV"), Map.entry(14, "LAR"), Map.entry(15, "MIA"), Map.entry(16, "MIN"),
+            Map.entry(17, "NE"), Map.entry(18, "NO"), Map.entry(19, "NYG"), Map.entry(20, "NYJ"),
+            Map.entry(21, "PHI"), Map.entry(22, "ARI"), Map.entry(23, "PIT"), Map.entry(24, "LAC"),
+            Map.entry(25, "SF"), Map.entry(26, "SEA"), Map.entry(27, "TB"), Map.entry(28, "WSH"),
+            Map.entry(29, "CAR"), Map.entry(30, "JAX"), Map.entry(33, "BAL"), Map.entry(34, "HOU"));
+    // espn abbreviations that disagree with nfl_team_info.team_key
+    private static final Map<String, String> TEAM_KEY_OVERRIDES = Map.of("WSH", "WAS");
+
+    private final RestClient restClient;
+
+    public EspnClient(RestClient.Builder builder) {
+        this.restClient = builder.build();
+    }
+
+    @Override
+    public String providerName() {
+        return "espn";
+    }
+
+    /** SWIDs arrive with or without braces and in either case; ESPN member ids are "{UPPERCASE}". */
+    public static String normalizeSwid(String swid) {
+        return swid.trim().replace("{", "").replace("}", "").toUpperCase(Locale.ROOT);
+    }
+
+    @Override
+    public ImportedAccountDto fetchAccount(ImportRequestDto request, int season) {
+        if (request.espnLeagueId() == null) {
+            throw new IllegalArgumentException("ESPN league id is required");
+        }
+        if (request.swid() == null || request.swid().isBlank() || request.espnS2() == null || request.espnS2().isBlank()) {
+            throw new IllegalArgumentException("ESPN swid and espn_s2 are required");
+        }
+        String swid = normalizeSwid(request.swid());
+
+        EspnLeague league;
+        try {
+            league = restClient.get()
+                    .uri(LEAGUE_URL, season, request.espnLeagueId())
+                    .header(HttpHeaders.COOKIE, "SWID={" + swid + "}; espn_s2=" + request.espnS2().trim())
+                    .retrieve()
+                    .body(EspnLeague.class);
+        } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden e) {
+            // ESPN answers bad cookies and leagues the user isn't in the same way
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "ESPN rejected the credentials, or they can't access league " + request.espnLeagueId());
+        } catch (HttpClientErrorException.NotFound e) {
+            throw leagueNotFound(request.espnLeagueId(), season);
+        } catch (RestClientException e) {
+            log.error("ESPN request failed for league {}", request.espnLeagueId(), e);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "ESPN couldn't be reached. Try again in a few minutes.", e);
+        }
+        if (league == null) {
+            throw leagueNotFound(request.espnLeagueId(), season);
+        }
+
+        return new ImportedAccountDto(swid, List.of(toLeague(league, request.espnLeagueId(), season)));
+    }
+
+    private static ResponseStatusException leagueNotFound(long leagueId, int season) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "No ESPN league " + leagueId + " for " + season);
+    }
+
+    private static ImportedLeagueDto toLeague(EspnLeague league, long leagueId, int season) {
+        Map<String, String> displayNames = (league.members() == null ? List.<Member>of() : league.members()).stream()
+                .filter(m -> m.id() != null)
+                .collect(Collectors.toMap(m -> normalizeSwid(m.id()), m -> String.valueOf(m.displayName()), (a, b) -> a));
+
+        List<Team> rawTeams = league.teams() == null ? List.of() : league.teams();
+        List<ImportedTeamDto> teams = new ArrayList<>();
+        for (Team team : rawTeams) {
+            // owner_name is NOT NULL in fantasy_team_info, so an ownerless team can't be written
+            if (team.owners() == null || team.owners().isEmpty()) {
+                log.warn("Skipping ESPN team {} in league {}: no owner.", team.id(), leagueId);
+                continue;
+            }
+            teams.add(toTeam(team, displayNames));
+        }
+
+        Settings settings = league.settings();
+        int rosterSize = settings == null || settings.rosterSettings() == null || settings.rosterSettings().lineupSlotCounts() == null
+                ? 0
+                : settings.rosterSettings().lineupSlotCounts().values().stream().mapToInt(Integer::intValue).sum();
+
+        return new ImportedLeagueDto(
+                leagueId,
+                settings == null ? null : settings.name(),
+                season,
+                rosterSize,
+                rawTeams.size(),
+                league.status() == null ? null : league.status().currentMatchupPeriod(),
+                0L,
+                "{}",
+                teams);
+    }
+
+    private static ImportedTeamDto toTeam(Team team, Map<String, String> displayNames) {
+        String ownerId = normalizeSwid(team.owners().getFirst());
+        TeamRecord.Overall overall = team.record() == null || team.record().overall() == null
+                ? new TeamRecord.Overall(0, 0, 0.0)
+                : team.record().overall();
+
+        List<ImportedRosterPlayerDto> roster = team.roster() == null || team.roster().entries() == null
+                ? List.of()
+                : team.roster().entries().stream()
+                        .map(e -> new ImportedRosterPlayerDto(playerKey(e.playerId()),
+                                e.lineupSlotId() != BENCH_SLOT && e.lineupSlotId() != IR_SLOT))
+                        .toList();
+
+        return new ImportedTeamDto(
+                team.id(),
+                ownerId,
+                teamName(team),
+                displayNames.getOrDefault(ownerId, ownerId),
+                overall.wins(),
+                overall.losses(),
+                BigDecimal.valueOf(overall.pointsFor()).setScale(2, RoundingMode.HALF_UP),
+                roster);
+    }
+
+    /** Older leagues have location + nickname instead of name. */
+    private static String teamName(Team team) {
+        if (team.name() != null && !team.name().isBlank()) {
+            return team.name();
+        }
+        return ((team.location() == null ? "" : team.location()) + " " + (team.nickname() == null ? "" : team.nickname())).trim();
+    }
+
+    /** ESPN gives d/st a negative synthetic id; write the team abbreviation instead, like Sleeper does. */
+    private static String playerKey(long playerId) {
+        if (playerId >= 0) {
+            return Long.toString(playerId);
+        }
+        String abbr = PRO_TEAM_MAP.get((int) (-playerId - 16000));
+        return abbr == null ? Long.toString(playerId) : TEAM_KEY_OVERRIDES.getOrDefault(abbr, abbr);
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record EspnLeague(Settings settings, Status status, List<Member> members, List<Team> teams) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Settings(String name, RosterSettings rosterSettings) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record RosterSettings(Map<String, Integer> lineupSlotCounts) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Status(Integer currentMatchupPeriod) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Member(String id, String displayName) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Team(int id, String name, String location, String nickname, List<String> owners,
+                        TeamRecord record, Roster roster) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TeamRecord(Overall overall) {
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        private record Overall(int wins, int losses, double pointsFor) {}
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Roster(List<Entry> entries) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Entry(long playerId, int lineupSlotId) {}
+}
