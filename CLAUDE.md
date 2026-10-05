@@ -68,6 +68,7 @@ named params) — no string-concatenated SQL anywhere in the codebase.
 | `nflplayers` | `GET /players/{id}`, `GET /players?name=`, `GET /players/getAllActive[/…]` | `searchByName` uses `ILIKE %query%`, capped at 50 results |
 | `nflteams` | `GET /teams/{teamKey}`, `GET /teams/{teamKey}/roster`, `GET /teams/{teamKey}/{position}` | `teamKey` is uppercased before lookup |
 | `stats/season`, `stats/weekly` | `GET /stats/{season}/...`, `GET /stats/weekly/...`, `GET /stats/weekly/{season}/{week}/all` | Read-only, all public. The `/all` route returns every player's stats for one season/week in one call (bulk pull for model training) |
+| `nflscores` | `POST /nfl/scoreboard/batch` | Live game state/scores from the Python live-stats job, `hasRole('SERVICE')` only. The upsert (`sql/nflscores/nfl_scores_concurrent.sql`, one statement — batched per game) never reopens a `post` game or lets an earlier period overwrite a later one; returns rows actually written |
 | `stats/projections` | `PUT /stats/projections/batch` | Model predictions + eval, from the Python stats/ML service. `hasRole('SERVICE')` only — see Service auth below |
 | `serviceauth` | `POST /service-auth/token` | Public; exchanges an HMAC-signed timestamp for a short-lived SERVICE-role JWT — see Service auth below |
 | `users` | `POST /login`, `POST /register`, `POST /oauth/google`, `GET /user/{userId}`, `PUT /user/update/{userId}` | Passwords are BCrypt-hashed (`PasswordEncoder`); Google OAuth creates/links an account via `google_subject` |
