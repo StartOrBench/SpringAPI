@@ -69,8 +69,10 @@ public class SecurityConfig {
                 // it here — never ADMIN, never a user-ownership check, since it isn't a user.
                 .requestMatchers(HttpMethod.PUT, "/stats/projections/**").hasRole("SERVICE")
                 // Third-party league refresh from the Python pipeline (thirdpartyfantasy.py) — each call
-                // replaces every roster / standings row it names, so no user may hit these.
-                .requestMatchers(HttpMethod.POST, "/fantasy/rosters/batch", "/fantasy/teams/standings/batch").hasRole("SERVICE")
+                // replaces every roster / standings row it names, so no user may hit these. Same for the live-stats
+                // job's scoreboard upserts.
+                .requestMatchers(HttpMethod.POST, "/fantasy/rosters/batch", "/fantasy/teams/standings/batch",
+                        "/nfl/scoreboard/batch").hasRole("SERVICE")
                 //
                 // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()
