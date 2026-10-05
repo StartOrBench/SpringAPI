@@ -6,6 +6,8 @@ import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterService;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoController;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoService;
+import com.example.StartOrBenchAPI.nflscores.NflScoresController;
+import com.example.StartOrBenchAPI.nflscores.NflScoresService;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Runs the production SecurityConfig with the real JwtAuthenticationFilter and JwtUtil (filters on,
  * unlike the controller tests), so role rules are checked against actual signed tokens.
  */
-@WebMvcTest({FantasyRosterController.class, TeamInfoController.class})
+@WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -48,6 +50,7 @@ class SecurityConfigTest {
     @MockitoBean private FantasyRosterService rosterService;
     @MockitoBean private TeamInfoRepository teamInfoRepository;
     @MockitoBean private TeamInfoService teamInfoService;
+    @MockitoBean private NflScoresService nflScoresService;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -55,6 +58,7 @@ class SecurityConfigTest {
     void stubServices() {
         when(rosterService.replaceFantasyRosters(anyList())).thenReturn(1);
         when(teamInfoService.updateLeagueStandings(anyList())).thenReturn(1);
+        when(nflScoresService.upsertScoreboard(anyList())).thenReturn(1);
     }
 
     private String token(String subject, String role) {
@@ -76,6 +80,16 @@ class SecurityConfigTest {
                 .content("""
                         [{"league_id":42,"provider_team_id":1,"team_name":"Team 1","owner_name":"owner1",
                           "wins":3,"losses":1,"tot_points":250.5}]
+                        """);
+    }
+
+    private MockHttpServletRequestBuilder scoreboardBatch() {
+        return post("/nfl/scoreboard/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        [{"gameid":401872964,"season":2026,"week":4,"game_datetime":"2026-10-02T00:15Z",
+                          "game_state":"in","game_status":"STATUS_IN_PROGRESS","period":4,"gameclock":"14:11",
+                          "home_team":"CLE","home_score":21,"away_team":"PIT","away_score":16}]
                         """);
     }
 
@@ -137,5 +151,35 @@ class SecurityConfigTest {
         mockMvc.perform(standingsBatch())
                 .andExpect(status().isForbidden());
         verifyNoInteractions(teamInfoService);
+    }
+
+    // ---- POST /nfl/scoreboard/batch ----
+
+    @Test
+    void scoreboardBatch_serviceToken_returns200() throws Exception {
+        mockMvc.perform(scoreboardBatch().header("Authorization", token("stats-service", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+    }
+
+    @Test
+    void scoreboardBatch_userToken_returns403() throws Exception {
+        mockMvc.perform(scoreboardBatch().header("Authorization", token(USER_ID, "USER")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(nflScoresService);
+    }
+
+    @Test
+    void scoreboardBatch_adminToken_returns403() throws Exception {
+        mockMvc.perform(scoreboardBatch().header("Authorization", token(USER_ID, "ADMIN")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(nflScoresService);
+    }
+
+    @Test
+    void scoreboardBatch_noToken_returns403() throws Exception {
+        mockMvc.perform(scoreboardBatch())
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(nflScoresService);
     }
 }
