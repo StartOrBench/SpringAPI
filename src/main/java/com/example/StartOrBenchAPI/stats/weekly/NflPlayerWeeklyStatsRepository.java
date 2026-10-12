@@ -65,4 +65,17 @@ public class NflPlayerWeeklyStatsRepository {
         String sql = sqlLoader.load("/stats/weekly/allPlayerWeeklyStats.sql");
         return jdbc.query(sql, NflPlayerWeeklyStatsDto.ROW_MAPPER, season, week);
     }
+
+    /**
+     * Returns the highest fantasy scorers at a position for the given season/week (REG only),
+     * best first. Throws IllegalArgumentException if page or size are out of range.
+     */
+    public List<NflWeeklyStatsSimplifiedDto> getPlayerWeeklyStatsByPosition(int season, int week, String position, int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page must be >= 0");
+        if (size <= 0 || size > 100) throw new IllegalArgumentException("Size must be between 1 and 100");
+
+        int offset = page * size;
+        String sql = sqlLoader.load("/stats/weekly/playerStatsByPosition.sql");
+        return jdbc.query(sql, NflWeeklyStatsSimplifiedDto.ROW_MAPPER, season, season, week, position, size, offset);
+    }
 }

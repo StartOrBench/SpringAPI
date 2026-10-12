@@ -16,6 +16,9 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,7 +33,7 @@ class NflPlayerWeeklyStatsRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        when(sqlLoader.load(anyString())).thenReturn("");
+        lenient().when(sqlLoader.load(anyString())).thenReturn("");
         repo = new NflPlayerWeeklyStatsRepository(jdbc, sqlLoader);
     }
 
@@ -63,5 +66,24 @@ class NflPlayerWeeklyStatsRepositoryTest {
                 .thenReturn(List.of());
 
         assertThat(repo.getAllPlayerWeeklyStats(2026, 99)).isEmpty();
+    }
+
+    @Test
+    void getPlayerWeeklyStatsByPosition_bindsParamsInSqlOrderWithOffset() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(2026), eq(2026), eq(5), eq("QB"), eq(10), eq(20)))
+                .thenReturn(List.of());
+
+        assertThat(repo.getPlayerWeeklyStatsByPosition(2026, 5, "QB", 2, 10)).isEmpty();
+        verify(jdbc).query(anyString(), any(RowMapper.class), eq(2026), eq(2026), eq(5), eq("QB"), eq(10), eq(20));
+    }
+
+    @Test
+    void getPlayerWeeklyStatsByPosition_rejectsBadPageOrSize() {
+        assertThatThrownBy(() -> repo.getPlayerWeeklyStatsByPosition(2026, 5, "QB", -1, 25))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repo.getPlayerWeeklyStatsByPosition(2026, 5, "QB", 0, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repo.getPlayerWeeklyStatsByPosition(2026, 5, "QB", 0, 101))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -37,7 +37,7 @@ The app requires these to be set before running:
 | `STATS_SERVICE_KEY` | *(required)* | High-entropy HMAC secret shared only with the Python stats/ML service, for `POST /service-auth/token` — no default, that endpoint will reject every request without it |
 
 Flyway is **enabled** (`spring.flyway.enabled: true`, `baseline-on-migrate: true`). Schema lives in
-`src/main/resources/db/migration/V1__*.sql` … `V18__*.sql` and applies automatically on startup —
+`src/main/resources/db/migration/V1__*.sql` … `V19__*.sql` and applies automatically on startup —
 don't hand-apply schema changes, add a new `V{n}__*.sql` migration instead.
 
 `spring.profiles.active` defaults to `production` in **both** `application.yaml` and
@@ -67,12 +67,12 @@ named params) — no string-concatenated SQL anywhere in the codebase.
 |---|---|---|
 | `nflplayers` | `GET /players/{id}`, `GET /players?name=`, `GET /players/getAllActive[/…]` | `searchByName` uses `ILIKE %query%`, capped at 50 results |
 | `nflteams` | `GET /teams/{teamKey}`, `GET /teams/{teamKey}/roster`, `GET /teams/{teamKey}/{position}` | `teamKey` is uppercased before lookup |
-| `stats/season`, `stats/weekly` | `GET /stats/{season}/...`, `GET /stats/weekly/...`, `GET /stats/weekly/{season}/{week}/all` | Read-only, all public. The `/all` route returns every player's stats for one season/week in one call (bulk pull for model training) |
+| `stats/season`, `stats/weekly` | `GET /stats/{season}/...`, `GET /stats/weekly/...`, `GET /stats/weekly/{season}/{week}/all`, `GET /stats/weekly/{season}/{week}/highest/{pos}?page=&size=` | Read-only, all public. The `/all` route returns every player's stats for one season/week in one call (bulk pull for model training). `/highest/{pos}` is the top fantasy scorers at a position, paginated (`NflPosition` enum, size 1–100, default 25) |
 | `nflscores` | `POST /nfl/scoreboard/batch` | Live game state/scores from the Python live-stats job, `hasRole('SERVICE')` only. The upsert (`sql/nflscores/nfl_scores_concurrent.sql`, one statement — batched per game) never reopens a `post` game or lets an earlier period overwrite a later one; returns rows actually written |
 | `stats/projections` | `PUT /stats/projections/batch` | Model predictions + eval, from the Python stats/ML service. `hasRole('SERVICE')` only — see Service auth below |
 | `serviceauth` | `POST /service-auth/token` | Public; exchanges an HMAC-signed timestamp for a short-lived SERVICE-role JWT — see Service auth below |
 | `users` | `POST /login`, `POST /register`, `POST /oauth/google`, `GET /user/{userId}`, `PUT /user/update/{userId}` | Passwords are BCrypt-hashed (`PasswordEncoder`); Google OAuth creates/links an account via `google_subject` |
-| `fantasy/leagues` | `GET /fantasy/leagues/{id}`, `POST /fantasy/leagues/create` | `update`, `invite`, and `DELETE` are unimplemented stubs (`return null` — TODO) |
+| `fantasy/leagues` | `GET /fantasy/leagues/{id}`, `POST /fantasy/leagues/create`, `PUT /fantasy/leagues/update/{id}`, `DELETE /fantasy/leagues/{id}` | Update is commissioner-or-ADMIN only (`@fantasyLeagueRepository.isCommissioner`). Delete is `canDeleteLeague`-or-ADMIN: the commissioner of a native league, or — since imported leagues have no commissioner — any user with a team in an imported league. Update is partial (omitted fields unchanged); native `SOB` leagues only, `numTeams` can't drop below the current team count, roster/scoring presets (sent together) lock once `current_week > 0`. Delete relies on `ON DELETE CASCADE` (V19) to remove the league's teams, rosters, schedule and matchups — never the shared `nfl_*` tables. `invite` is still an unimplemented stub (`return null` — TODO) |
 | `fantasy/rosters` | `GET /fantasy/rosters/{id}`, `?rosterId=`, `/{userId}/{teamId}`, `?userId=`, `?userId=&leagueId=`, `POST /fantasy/rosters/batch` | See authorization model below. Batch endpoint replaces 3rd-party rosters; `hasRole('SERVICE')` only |
 | `fantasy/teamsinfo` | `GET /fantasy/teams/{userTeamId}`, `?userId=`, `POST /fantasy/teams/standings/batch` | Batch endpoint upserts 3rd-party weekly standings, all-or-nothing via `@Transactional`; `hasRole('SERVICE')` only |
 | `thirdparty` | `POST /import` | Links the caller's Sleeper or ESPN account and imports its leagues — see Third-party provider clients below |

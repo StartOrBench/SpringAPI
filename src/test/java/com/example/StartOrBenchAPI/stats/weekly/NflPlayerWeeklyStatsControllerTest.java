@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -102,5 +103,50 @@ class NflPlayerWeeklyStatsControllerTest {
                 .andExpect(jsonPath("$[0].week").value(3))
                 .andExpect(jsonPath("$[0].fantasyPoints").doesNotExist())
                 .andExpect(jsonPath("$[0].fantasyPointsPpr").doesNotExist());
+    }
+
+    private NflWeeklyStatsSimplifiedDto simple() {
+        return new NflWeeklyStatsSimplifiedDto(PLAYER_ID, "Pat Mahomes", "QB", "Kansas City Chiefs",
+                new BigDecimal("31.2"), new BigDecimal("20.5"), new BigDecimal("102.5"), new BigDecimal("18.0"));
+    }
+
+    @Test
+    void highestByPosition_found_returns200AndUsesDefaultPaging() throws Exception {
+        when(repo.getPlayerWeeklyStatsByPosition(2026, 5, "QB", 0, 25)).thenReturn(List.of(simple()));
+
+        mockMvc.perform(get("/stats/weekly/2026/5/highest/qb"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fullName").value("Pat Mahomes"));
+    }
+
+    @Test
+    void highestByPosition_passesPageAndSize() throws Exception {
+        when(repo.getPlayerWeeklyStatsByPosition(2026, 5, "WR", 2, 10)).thenReturn(List.of(simple()));
+
+        mockMvc.perform(get("/stats/weekly/2026/5/highest/WR?page=2&size=10"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void highestByPosition_noneFound_returns204() throws Exception {
+        when(repo.getPlayerWeeklyStatsByPosition(2026, 5, "TE", 0, 25)).thenReturn(List.of());
+
+        mockMvc.perform(get("/stats/weekly/2026/5/highest/TE"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void highestByPosition_unknownPosition_returns400() throws Exception {
+        mockMvc.perform(get("/stats/weekly/2026/5/highest/XYZ"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void highestByPosition_badPaging_returns400() throws Exception {
+        when(repo.getPlayerWeeklyStatsByPosition(2026, 5, "QB", -1, 25))
+                .thenThrow(new IllegalArgumentException("Page must be >= 0"));
+
+        mockMvc.perform(get("/stats/weekly/2026/5/highest/QB?page=-1"))
+                .andExpect(status().isBadRequest());
     }
 }

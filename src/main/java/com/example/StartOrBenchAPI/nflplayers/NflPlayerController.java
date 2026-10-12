@@ -48,7 +48,7 @@ public class NflPlayerController {
      * GET /players/getAllActive/{position}?page={page}&size={size}
      * Returns a paginated list of active NFL players filtered by position.
      *
-     * @param position NFL position (e.g. WR, QB, RB) — case insensitive
+     * @param position NFL position (e.g. WR, QB, RB) — case-insensitive
      * @param page     Zero-indexed page number (default: 0)
      * @param size     Number of results per page (default: 25)
      * @return 200 with player list, 204 if no results, 400 if position is invalid, 500 on DB error

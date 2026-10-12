@@ -3,13 +3,13 @@ package com.example.StartOrBenchAPI.stats.weekly;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
+import com.example.StartOrBenchAPI.nflplayers.enums.NflPosition;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Handles HTTP requests for NFL player weekly stats. */
@@ -43,11 +43,6 @@ public class NflPlayerWeeklyStatsController {
     /**
      * GET /stats/weekly/trend/{playerId} — every regular-season week of fantasy scoring
      * for a player, oldest week first, or 204 if the player has no weekly rows.
-     *
-     * The season is the latest one the player has at least two scored weeks in, so a
-     * season that has only just kicked off falls back to the last one with form in it
-     * rather than returning a single point. Every row carries its `season`, so the
-     * caller can say which season it is showing.
      *
      * The literal `trend` segment takes precedence over the `{week}` variable in
      * the route below it, so this doesn't collide with the per-week lookups.
@@ -96,5 +91,41 @@ public class NflPlayerWeeklyStatsController {
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.ok(stats);
+    }
+
+    /**
+     * GET /stats/weekly/{season}/{week}/highest/{pos}?page={page}&size={size}
+     * Returns the highest fantasy scorers at a position for one season/week, best first.
+     *
+     * @param season NFL season
+     * @param week   NFL week
+     * @param pos    NFL position (e.g. WR, QB, RB) — case-insensitive
+     * @param page   Zero-indexed page number (default: 0)
+     * @param size   Number of results per page (default: 25, max 100)
+     * @return 200 with the page of players, 204 if none, 400 if position/page/size is invalid, 500 on DB error
+     */
+    @GetMapping("/{season}/{week}/highest/{pos}")
+    public ResponseEntity<List<NflWeeklyStatsSimplifiedDto>> simpleWeeklyStatsByPosition(
+            @PathVariable int season,
+            @PathVariable int week,
+            @PathVariable("pos") String position,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size
+    ) {
+        try {
+            NflPosition pos = NflPosition.valueOf(position.toUpperCase());
+
+            List<NflWeeklyStatsSimplifiedDto> stats =
+                    repo.getPlayerWeeklyStatsByPosition(season, week, pos.name(), page, size);
+
+            if (stats.isEmpty()) {
+                return ResponseEntity.noContent().build();
+            }
+            return ResponseEntity.ok(stats);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (DataAccessException e) {
+            return ResponseEntity.internalServerError().build();
+        }
     }
 }
