@@ -6,6 +6,7 @@ import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
 import com.example.StartOrBenchAPI.users.dto.ProviderAccountDto;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
+import com.example.StartOrBenchAPI.users.dto.UserRefDto;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,6 +34,12 @@ public class UserRepository {
         String sql = sqlLoader.load("/users/findByUsername.sql");
         return jdbc.query(sql, UserDto.ROW_MAPPER, login, login)
                    .stream().findFirst();
+    }
+
+    /** Returns the id and username of the user with this email (case-insensitive), or empty if none. */
+    public Optional<UserRefDto> findRefByEmail(String email) {
+        String sql = sqlLoader.load("/users/findRefByEmail.sql");
+        return jdbc.query(sql, UserRefDto.ROW_MAPPER, email).stream().findFirst();
     }
 
     /** Returns the user matching the given id, or empty if not found. */

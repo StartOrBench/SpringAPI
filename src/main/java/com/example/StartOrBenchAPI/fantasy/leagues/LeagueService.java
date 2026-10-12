@@ -1,5 +1,7 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
+import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
+import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.LeagueUpdateDto;
@@ -9,11 +11,13 @@ import com.example.StartOrBenchAPI.fantasy.ruleset.RulesetPresets;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RulesetV1;
 import com.example.StartOrBenchAPI.fantasy.ruleset.ScoringEngine;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,14 +26,17 @@ public class LeagueService {
     private final FantasyLeagueRepository repo;
     private final TeamInfoRepository teamInfoRepo;
     private final ScoringEngine scoringEngine;
+    private final LeagueEventRepository eventRepo;
 
     public LeagueService(
             FantasyLeagueRepository repo,
             TeamInfoRepository teamInfoRepo,
-            ScoringEngine scoringEngine) {
+            ScoringEngine scoringEngine,
+            LeagueEventRepository eventRepo) {
         this.repo = repo;
         this.teamInfoRepo = teamInfoRepo;
         this.scoringEngine = scoringEngine;
+        this.eventRepo = eventRepo;
     }
 
     // Create New League
@@ -59,12 +66,14 @@ public class LeagueService {
         }
 
         FantasyLeagueDto league = createdLeague.get();
-        if (teamInfoRepo.createCommissionerTeam(
+        TeamInfoDto commissionerTeam = teamInfoRepo.createTeam(
                 league.leagueId(),
                 commissionerId,
-                request.commissionerTeamNames()).isEmpty()) {
-            throw new IllegalStateException("Unable to create commissioner team");
-        }
+                request.commissionerTeamNames())
+                .orElseThrow(() -> new IllegalStateException("Unable to create commissioner team"));
+
+        eventRepo.record(league.leagueId(), LeagueEventType.LEAGUE_CREATED, commissionerId, commissionerId, false,
+                Map.of("leagueName", league.leagueName(), "commissionerUsername", commissionerTeam.ownerName()));
 
         return createdLeague;
     }

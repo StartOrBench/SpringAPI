@@ -6,6 +6,7 @@ import com.example.StartOrBenchAPI.users.dto.CreateUserRequest;
 import com.example.StartOrBenchAPI.users.dto.GoogleUserIdentity;
 import com.example.StartOrBenchAPI.users.dto.ProviderAccountDto;
 import com.example.StartOrBenchAPI.users.dto.UserDto;
+import com.example.StartOrBenchAPI.users.dto.UserRefDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -211,5 +212,22 @@ class UserDtoRepositoryTest {
         when(jdbc.update(anyString(), eq("SWID-1"), eq("s2"), eq(USER_ID))).thenReturn(0);
 
         assertThat(repo.updateEspnCredentials(USER_ID, "SWID-1", "s2")).isFalse();
+    }
+
+    @Test
+    void findRefByEmail_found_returnsIdAndUsernameOnly() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("John@Example.com")))
+                .thenReturn(List.of(new UserRefDto(USER_ID, "johndoe")));
+
+        Optional<UserRefDto> result = repo.findRefByEmail("John@Example.com");
+
+        assertThat(result).contains(new UserRefDto(USER_ID, "johndoe"));
+    }
+
+    @Test
+    void findRefByEmail_noAccount_returnsEmpty() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("nobody@example.com"))).thenReturn(List.of());
+
+        assertThat(repo.findRefByEmail("nobody@example.com")).isEmpty();
     }
 }

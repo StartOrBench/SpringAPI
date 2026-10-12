@@ -58,14 +58,6 @@ public class FantasyLeagueController {
         return ResponseEntity.ok(service.updateLeague(leagueId, request));
     }
 
-    // invite player to League
-    // this must go through service layer and send out responses to all players on league for approval ( if flagged in rules )
-    @PutMapping("/invite/{leagueId}")
-    public ResponseEntity<FantasyLeagueDto> invitePlayerToLeague(@PathVariable Integer leagueId, @RequestBody String newUserEmail){
-        //TODO
-        return null;
-    }
-
     /**
      * DELETE /fantasy/leagues/{leagueId} — deletes the league and everything scoped to it (teams,
      * rosters, schedule, matchups). Allowed for ADMIN and the commissioner of a native league; an

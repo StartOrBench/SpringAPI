@@ -90,9 +90,9 @@ public class TeamInfoRepository {
         return upserted;
     }
 
-    /** Creates the commissioner's team for a newly-created league. */
-    public Optional<TeamInfoDto> createCommissionerTeam(Long leagueId, UUID userId, String teamName) {
-        String sql = sqlLoader.load("/fantasy/teamsinfo/createCommissionerTeam.sql");
+    /** Creates a user's team in a league (the commissioner's at league creation, an invitee's on accepting). */
+    public Optional<TeamInfoDto> createTeam(Long leagueId, UUID userId, String teamName) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/createTeam.sql");
         return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, leagueId, teamName, userId)
                 .stream().findFirst();
     }

@@ -104,21 +104,21 @@ class TeamInfoRepositoryTest {
     }
 
     @Test
-    void createCommissionerTeam_returnsCreatedTeam() {
+    void createTeam_returnsCreatedTeam() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(42L), eq("My Team"), eq(USER_ID)))
                 .thenReturn(List.of(sampleTeam()));
 
-        Optional<TeamInfoDto> result = repo.createCommissionerTeam(42L, USER_ID, "My Team");
+        Optional<TeamInfoDto> result = repo.createTeam(42L, USER_ID, "My Team");
 
         assertThat(result).contains(sampleTeam());
     }
 
     @Test
-    void createCommissionerTeam_userNotFound_returnsEmpty() {
+    void createTeam_userNotFound_returnsEmpty() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(42L), eq("My Team"), eq(USER_ID)))
                 .thenReturn(List.of());
 
-        Optional<TeamInfoDto> result = repo.createCommissionerTeam(42L, USER_ID, "My Team");
+        Optional<TeamInfoDto> result = repo.createTeam(42L, USER_ID, "My Team");
 
         assertThat(result).isEmpty();
     }

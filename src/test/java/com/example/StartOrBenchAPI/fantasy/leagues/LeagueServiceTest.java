@@ -1,6 +1,8 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import java.math.BigDecimal;
+import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
+import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.LeagueUpdateDto;
@@ -30,6 +32,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,6 +49,9 @@ class LeagueServiceTest {
     @Mock
     private ScoringEngine scoringEngine;
 
+    @Mock
+    private LeagueEventRepository eventRepo;
+
     private LeagueService service;
 
     private static final UUID COMMISSIONER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -54,7 +60,7 @@ class LeagueServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LeagueService(leagueRepo, teamInfoRepo, scoringEngine);
+        service = new LeagueService(leagueRepo, teamInfoRepo, scoringEngine, eventRepo);
     }
 
     private CreateLeagueDto request() {
@@ -78,7 +84,7 @@ class LeagueServiceTest {
     void createNewLeague_createsLeagueAndCommissionerTeam() {
         when(leagueRepo.createNewLeague(org.mockito.ArgumentMatchers.any(NewLeagueDto.class)))
                 .thenReturn(Optional.of(league()));
-        when(teamInfoRepo.createCommissionerTeam(42L, COMMISSIONER_ID, "Commissioner's Team"))
+        when(teamInfoRepo.createTeam(42L, COMMISSIONER_ID, "Commissioner's Team"))
                 .thenReturn(Optional.of(new TeamInfoDto(
                         TEAM_ID, COMMISSIONER_ID, 42L, BigDecimal.ZERO, 0, 0, "Commissioner's Team", "commissioner"
                 )));
@@ -86,19 +92,22 @@ class LeagueServiceTest {
         Optional<FantasyLeagueDto> result = service.createNewLeague(COMMISSIONER_ID, request());
 
         assertThat(result).contains(league());
-        verify(teamInfoRepo).createCommissionerTeam(42L, COMMISSIONER_ID, "Commissioner's Team");
+        verify(teamInfoRepo).createTeam(42L, COMMISSIONER_ID, "Commissioner's Team");
 
         ArgumentCaptor<NewLeagueDto> leagueCaptor = ArgumentCaptor.forClass(NewLeagueDto.class);
         verify(leagueRepo).createNewLeague(leagueCaptor.capture());
         assertThat(leagueCaptor.getValue().commissionerId()).isEqualTo(COMMISSIONER_ID);
         assertThat(leagueCaptor.getValue().maxRosterSize()).isPositive();
+
+        verify(eventRepo).record(eq(42L), eq(LeagueEventType.LEAGUE_CREATED), eq(COMMISSIONER_ID),
+                eq(COMMISSIONER_ID), eq(false), any());
     }
 
     @Test
     void createNewLeague_teamCreationFails_throwsSoTransactionCanRollBack() {
         when(leagueRepo.createNewLeague(org.mockito.ArgumentMatchers.any(NewLeagueDto.class)))
                 .thenReturn(Optional.of(league()));
-        when(teamInfoRepo.createCommissionerTeam(42L, COMMISSIONER_ID, "Commissioner's Team"))
+        when(teamInfoRepo.createTeam(42L, COMMISSIONER_ID, "Commissioner's Team"))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.createNewLeague(COMMISSIONER_ID, request()))
