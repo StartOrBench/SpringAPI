@@ -48,6 +48,13 @@ public class TeamInfoRepository {
         return Boolean.TRUE.equals(result);
     }
 
+    /** True if userId is the owner of the team identified by teamId. */
+    public boolean isTeamOwner(UUID userId, UUID teamId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/isTeamOwner.sql");
+        Boolean result = jdbc.queryForObject(sql, Boolean.class, teamId, userId);
+        return Boolean.TRUE.equals(result);
+    }
+
     /** True if userId owns a team in the given league. */
     public boolean isLeagueMember(UUID userId, Long leagueId) {
         String sql = sqlLoader.load("/fantasy/teamsinfo/isLeagueMember.sql");

@@ -134,4 +134,29 @@ class FantasyRosterRepositoryTest {
 
         assertThat(results).isEmpty();
     }
+
+    @Test
+    void setStarters_bindsTeamAndEntryIds() {
+        when(namedJdbc.update(anyString(), any(org.springframework.jdbc.core.namedparam.SqlParameterSource.class))).thenReturn(2);
+
+        assertThat(repo.setStarters(ROSTER_ID, List.of(5, 9))).isEqualTo(2);
+
+        org.mockito.ArgumentCaptor<org.springframework.jdbc.core.namedparam.SqlParameterSource> params =
+                org.mockito.ArgumentCaptor.forClass(org.springframework.jdbc.core.namedparam.SqlParameterSource.class);
+        org.mockito.Mockito.verify(namedJdbc).update(anyString(), params.capture());
+        assertThat(params.getValue().getValue("rosterId")).isEqualTo(ROSTER_ID);
+        assertThat(params.getValue().getValue("ids")).isEqualTo(List.of(5, 9));
+    }
+
+    @Test
+    void setStarters_noStarters_usesNonMatchingSentinelSoInClauseIsValid() {
+        when(namedJdbc.update(anyString(), any(org.springframework.jdbc.core.namedparam.SqlParameterSource.class))).thenReturn(0);
+
+        repo.setStarters(ROSTER_ID, List.of());
+
+        org.mockito.ArgumentCaptor<org.springframework.jdbc.core.namedparam.SqlParameterSource> params =
+                org.mockito.ArgumentCaptor.forClass(org.springframework.jdbc.core.namedparam.SqlParameterSource.class);
+        org.mockito.Mockito.verify(namedJdbc).update(anyString(), params.capture());
+        assertThat(params.getValue().getValue("ids")).isEqualTo(List.of(-1));
+    }
 }

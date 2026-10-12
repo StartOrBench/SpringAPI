@@ -170,4 +170,20 @@ class TeamInfoRepositoryTest {
         assertThat(sql.chars().filter(c -> c == ';').count()).isEqualTo(1);
         assertThat(sql).endsWith(";");
     }
+
+    @Test
+    void isTeamOwner_bindsTeamThenUser() {
+        UUID teamId = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(teamId), eq(USER_ID))).thenReturn(true);
+
+        assertThat(repo.isTeamOwner(USER_ID, teamId)).isTrue();
+    }
+
+    @Test
+    void isTeamOwner_notTheOwner_returnsFalse() {
+        UUID teamId = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(teamId), eq(USER_ID))).thenReturn(false);
+
+        assertThat(repo.isTeamOwner(USER_ID, teamId)).isFalse();
+    }
 }
