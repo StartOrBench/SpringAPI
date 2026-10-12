@@ -6,6 +6,8 @@ import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterService;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoController;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoService;
+import com.example.StartOrBenchAPI.nfldefenses.NflDefenseController;
+import com.example.StartOrBenchAPI.nfldefenses.NflDefenseRepository;
 import com.example.StartOrBenchAPI.nflscores.NflScoresController;
 import com.example.StartOrBenchAPI.nflscores.NflScoresService;
 import com.example.StartOrBenchAPI.security.JwtUtil;
@@ -34,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Runs the production SecurityConfig with the real JwtAuthenticationFilter and JwtUtil (filters on,
  * unlike the controller tests), so role rules are checked against actual signed tokens.
  */
-@WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class})
+@WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -51,6 +53,7 @@ class SecurityConfigTest {
     @MockitoBean private TeamInfoRepository teamInfoRepository;
     @MockitoBean private TeamInfoService teamInfoService;
     @MockitoBean private NflScoresService nflScoresService;
+    @MockitoBean private NflDefenseRepository nflDefenseRepository;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -91,6 +94,18 @@ class SecurityConfigTest {
                           "game_state":"in","game_status":"STATUS_IN_PROGRESS","period":4,"gameclock":"14:11",
                           "home_team":"CLE","home_score":21,"away_team":"PIT","away_score":16}]
                         """);
+    }
+
+    // ---- GET /defenses/** is public reference data, like /players, /teams and /stats ----
+
+    @Test
+    void defenses_noToken_isPublic() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/defenses"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/defenses/KC"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/defenses/KC/weekly/2025/3"))
+                .andExpect(status().isNotFound());
     }
 
     // ---- POST /fantasy/rosters/batch ----

@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.invites;
 
+import com.example.StartOrBenchAPI.fantasy.draft.DraftRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.invites.dto.LeagueInviteDto;
@@ -47,6 +48,7 @@ class LeagueInviteServiceTest {
     @Mock private TeamInfoRepository teamInfoRepo;
     @Mock private UserRepository userRepo;
     @Mock private LeagueEventRepository eventRepo;
+    @Mock private DraftRepository draftRepo;
 
     private LeagueInviteService service;
 
@@ -59,7 +61,7 @@ class LeagueInviteServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LeagueInviteService(inviteRepo, leagueRepo, teamInfoRepo, userRepo, eventRepo);
+        service = new LeagueInviteService(inviteRepo, leagueRepo, teamInfoRepo, userRepo, eventRepo, draftRepo);
     }
 
     private FantasyLeagueDto league(String provider, int numTeams) {
@@ -181,7 +183,28 @@ class LeagueInviteServiceTest {
         verify(eventRepo, never()).record(any(), any(), any(), any(), anyBoolean(), any());
     }
 
+    @Test
+    void invite_draftAlreadyStarted_409() {
+        when(leagueRepo.findById(LEAGUE)).thenReturn(Optional.of(league("SOB", 10)));
+        when(draftRepo.isDraftStarted(LEAGUE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.invite(LEAGUE, COMMISSIONER, "bob@x.com"))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(inviteRepo, never()).insert(any(), any(), any());
+    }
+
     // ---- accept ----
+
+    @Test
+    void accept_draftStartedSinceInviteSent_409AndNoTeam() {
+        when(inviteRepo.lockById(INVITE)).thenReturn(Optional.of(invite(InviteStatus.PENDING)));
+        when(inviteRepo.lockLeagueSlots(LEAGUE)).thenReturn(Optional.of(10));
+        when(draftRepo.isDraftStarted(LEAGUE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.accept(INVITE, INVITEE, "Team"))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(teamInfoRepo, never()).createTeam(any(), any(), any());
+    }
 
     @Test
     void accept_happyPath_createsTeamMarksAcceptedAndRecordsBothEvents() {

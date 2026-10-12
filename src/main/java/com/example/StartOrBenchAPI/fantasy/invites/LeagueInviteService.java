@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.invites;
 
+import com.example.StartOrBenchAPI.fantasy.draft.DraftRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.invites.dto.LeagueInviteDto;
@@ -33,23 +34,26 @@ public class LeagueInviteService {
     private final TeamInfoRepository teamInfoRepo;
     private final UserRepository userRepo;
     private final LeagueEventRepository eventRepo;
+    private final DraftRepository draftRepo;
 
     public LeagueInviteService(
             LeagueInviteRepository inviteRepo,
             FantasyLeagueRepository leagueRepo,
             TeamInfoRepository teamInfoRepo,
             UserRepository userRepo,
-            LeagueEventRepository eventRepo) {
+            LeagueEventRepository eventRepo,
+            DraftRepository draftRepo) {
         this.inviteRepo = inviteRepo;
         this.leagueRepo = leagueRepo;
         this.teamInfoRepo = teamInfoRepo;
         this.userRepo = userRepo;
         this.eventRepo = eventRepo;
+        this.draftRepo = draftRepo;
     }
 
     /**
      * Invites the account with this email to a native league. 404 if the league or account doesn't
-     * exist; 400 for inviting yourself; 409 for an imported league, a full league, someone already in
+     * exist; 400 for inviting yourself; 409 for an imported league, a started draft, a full league, someone already in
      * the league, or someone who already has a pending invite.
      */
     @Transactional
@@ -60,6 +64,10 @@ public class LeagueInviteService {
         if (!"SOB".equals(league.provider())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Imported leagues can't take invites; their members come from the provider");
+        }
+
+        if (draftRepo.isDraftStarted(leagueId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The draft has started; the league is closed to new teams");
         }
 
         UserRefDto invitee = userRepo.findRefByEmail(email.strip())
@@ -107,6 +115,9 @@ public class LeagueInviteService {
         int numTeams = inviteRepo.lockLeagueSlots(leagueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invite not found"));
 
+        if (draftRepo.isDraftStarted(leagueId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The draft has started; the league is closed to new teams");
+        }
         if (teamInfoRepo.isLeagueMember(userId, leagueId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You're already in this league");
         }

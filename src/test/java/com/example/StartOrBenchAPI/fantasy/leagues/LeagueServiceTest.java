@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import java.math.BigDecimal;
+import com.example.StartOrBenchAPI.fantasy.draft.DraftRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
@@ -52,6 +53,9 @@ class LeagueServiceTest {
     @Mock
     private LeagueEventRepository eventRepo;
 
+    @Mock
+    private DraftRepository draftRepo;
+
     private LeagueService service;
 
     private static final UUID COMMISSIONER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -60,7 +64,7 @@ class LeagueServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LeagueService(leagueRepo, teamInfoRepo, scoringEngine, eventRepo);
+        service = new LeagueService(leagueRepo, teamInfoRepo, scoringEngine, eventRepo, draftRepo);
     }
 
     private CreateLeagueDto request() {
@@ -235,5 +239,46 @@ class LeagueServiceTest {
 
         assertThatThrownBy(() -> service.deleteLeague(42L))
                 .satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
+    }
+
+    // ---- changes locked once the draft has started ----
+
+    @Test
+    void updateLeague_numTeamsChangeAfterDraftStarted_409() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        when(draftRepo.isDraftStarted(42L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.updateLeague(42L, update(null, 14, null, null)))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(leagueRepo, never()).updateLeague(any(), any());
+    }
+
+    @Test
+    void updateLeague_sameNumTeamsAfterDraftStarted_isAllowed() {
+        // an unchanged team count isn't a change, so the draft isn't even consulted
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        when(leagueRepo.countTeams(42L)).thenReturn(12);
+        when(leagueRepo.updateLeague(org.mockito.ArgumentMatchers.eq(42L), any())).thenReturn(Optional.of(league()));
+
+        assertThat(service.updateLeague(42L, update(null, 12, null, null))).isNotNull();
+    }
+
+    @Test
+    void updateLeague_rulesAfterDraftStarted_409() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        when(draftRepo.isDraftStarted(42L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.updateLeague(42L,
+                update(null, null, RosterPreset.SUPERFLEX, ScoringPreset.FULL_PPR)))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(leagueRepo, never()).updateLeague(any(), any());
+    }
+
+    @Test
+    void updateLeague_renameAfterDraftStarted_isAllowed() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        when(leagueRepo.updateLeague(org.mockito.ArgumentMatchers.eq(42L), any())).thenReturn(Optional.of(league()));
+
+        assertThat(service.updateLeague(42L, update("New Name", null, null, null))).isNotNull();
     }
 }

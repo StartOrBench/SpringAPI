@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
+import com.example.StartOrBenchAPI.fantasy.draft.DraftRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
@@ -27,16 +28,19 @@ public class LeagueService {
     private final TeamInfoRepository teamInfoRepo;
     private final ScoringEngine scoringEngine;
     private final LeagueEventRepository eventRepo;
+    private final DraftRepository draftRepo;
 
     public LeagueService(
             FantasyLeagueRepository repo,
             TeamInfoRepository teamInfoRepo,
             ScoringEngine scoringEngine,
-            LeagueEventRepository eventRepo) {
+            LeagueEventRepository eventRepo,
+            DraftRepository draftRepo) {
         this.repo = repo;
         this.teamInfoRepo = teamInfoRepo;
         this.scoringEngine = scoringEngine;
         this.eventRepo = eventRepo;
+        this.draftRepo = draftRepo;
     }
 
     // Create New League
@@ -81,7 +85,7 @@ public class LeagueService {
     /**
      * Applies a commissioner's edits to a league. Caller authorization happens in the controller;
      * this enforces what's allowed to change: only native (SOB) leagues, no shrinking below the
-     * current team count, and no ruleset changes once the season is underway.
+     * current team count, and no ruleset changes once the season is underway, and no team-count or roster/scoring changes once the draft has started.
      * Throws ResponseStatusException: 400 bad request, 404 no such league, 409 not allowed in this state.
      */
     @Transactional
@@ -104,6 +108,10 @@ public class LeagueService {
         RulesetV1 rules = null;
         Integer maxRosterSize = null;
         if (hasRoster) {
+            if (draftRepo.isDraftStarted(leagueId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Roster and scoring rules can't change once the draft has started");
+            }
             if (league.currentWeek() != null && league.currentWeek() > 0) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Roster and scoring rules can't change once the season has started");
@@ -112,6 +120,11 @@ public class LeagueService {
             maxRosterSize = rules.roster().maxRosterSize();
         }
 
+        if (request.numTeams() != null && request.numTeams() != league.numTeams()
+                && draftRepo.isDraftStarted(leagueId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "numTeams can't change once the draft has started");
+        }
         if (request.numTeams() != null && request.numTeams() < repo.countTeams(leagueId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "numTeams can't be lower than the number of teams already in the league");

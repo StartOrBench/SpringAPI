@@ -42,7 +42,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public — no token required
                 .requestMatchers(HttpMethod.POST, "/login", "/register", "/oauth/google", "/service-auth/token").permitAll()
-                .requestMatchers(HttpMethod.GET, "/players/**", "/teams/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/players/**", "/teams/**", "/defenses/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/stats/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
