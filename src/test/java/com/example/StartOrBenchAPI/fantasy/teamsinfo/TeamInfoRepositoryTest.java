@@ -186,4 +186,18 @@ class TeamInfoRepositoryTest {
 
         assertThat(repo.isTeamOwner(USER_ID, teamId)).isFalse();
     }
+
+    @Test
+    void findByUserIdAndLeagueId_found() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(42L))).thenReturn(List.of(sampleTeam()));
+
+        assertThat(repo.findByUserIdAndLeagueId(USER_ID, 42L)).contains(sampleTeam());
+    }
+
+    @Test
+    void findByUserIdAndLeagueId_noTeamInThatLeague_returnsEmpty() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(42L))).thenReturn(List.of());
+
+        assertThat(repo.findByUserIdAndLeagueId(USER_ID, 42L)).isEmpty();
+    }
 }

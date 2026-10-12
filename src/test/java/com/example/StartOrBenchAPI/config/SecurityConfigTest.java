@@ -96,16 +96,78 @@ class SecurityConfigTest {
                         """);
     }
 
-    // ---- GET /defenses/** is public reference data, like /players, /teams and /stats ----
+    // ---- only the sign-in routes are public; every other route needs a valid token ----
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder anyMethod(String method, String path) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
+                org.springframework.http.HttpMethod.valueOf(method), path);
+    }
 
     @Test
-    void defenses_noToken_isPublic() throws Exception {
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/defenses"))
+    void nflData_noToken_rejected() throws Exception {
+        for (String path : List.of("/players/getAllActive", "/players/00000000-0000-0000-0000-000000000001",
+                "/players?name=mahomes", "/teams/KC", "/teams/KC/roster", "/stats/2025/playerStats/1",
+                "/stats/weekly/5/top_five", "/stats/weekly/2025/5/all", "/stats/weekly/2025/5/highest/QB",
+                "/defenses", "/defenses/KC", "/defenses/KC/weekly/2025/3")) {
+            mockMvc.perform(anyMethod("GET", path)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void nflData_validToken_reachesTheController() throws Exception {
+        mockMvc.perform(anyMethod("GET", "/defenses").header("Authorization", token(USER_ID, "USER")))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/defenses/KC"))
+        mockMvc.perform(anyMethod("GET", "/defenses/KC").header("Authorization", token(USER_ID, "USER")))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/defenses/KC/weekly/2025/3"))
-                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nflData_serviceToken_isAlsoAccepted() throws Exception {
+        // the Python stats/ML service authenticates with a SERVICE token and may read stats with it
+        mockMvc.perform(anyMethod("GET", "/defenses").header("Authorization", token("stats-service", "SERVICE")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void nflData_garbageToken_rejected() throws Exception {
+        mockMvc.perform(anyMethod("GET", "/defenses").header("Authorization", "Bearer not.a.token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void signInRoutes_areNotBlockedBySecurity() throws Exception {
+        // These controllers aren't loaded in this slice, so a permitted request falls through to 404 — what
+        // matters is that it isn't stopped at the door with 401/403 for lacking a token.
+        for (String path : List.of("/login", "/register", "/oauth/google", "/service-auth/token")) {
+            int status = mockMvc.perform(anyMethod("POST", path)).andReturn().getResponse().getStatus();
+            org.assertj.core.api.Assertions.assertThat(status).as(path).isNotIn(401, 403);
+        }
+    }
+
+    @Test
+    void swaggerDocs_areOpenForDev() throws Exception {
+        // springdoc isn't loaded in this slice, so a permitted request falls through to 404; the point is that
+        // it isn't stopped at the door with 401/403
+        for (String path : List.of("/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui/index.html", "/swagger-ui.html")) {
+            int status = mockMvc.perform(anyMethod("GET", path)).andReturn().getResponse().getStatus();
+            org.assertj.core.api.Assertions.assertThat(status).as(path).isNotIn(401, 403);
+        }
+    }
+
+    @Test
+    void otherRoutes_noToken_rejected() throws Exception {
+        for (String[] route : new String[][]{
+                {"GET", "/user/00000000-0000-0000-0000-000000000001"},
+                {"PUT", "/user/update/00000000-0000-0000-0000-000000000001"},
+                {"GET", "/fantasy/leagues/1"},
+                {"POST", "/fantasy/leagues/create"},
+                {"POST", "/import"},
+                {"GET", "/fantasy/rosters/1"},
+                {"PUT", "/stats/projections/batch"},
+                {"POST", "/nfl/scoreboard/batch"},
+                {"GET", "/login"}, {"GET", "/register"}, {"GET", "/service-auth/token"}}) {
+            mockMvc.perform(anyMethod(route[0], route[1])).andExpect(status().isForbidden());
+        }
     }
 
     // ---- POST /fantasy/rosters/batch ----

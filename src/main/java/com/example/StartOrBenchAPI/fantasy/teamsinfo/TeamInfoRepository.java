@@ -35,6 +35,12 @@ public class TeamInfoRepository {
                    .stream().findFirst();
     }
 
+    /** Returns the user's team in the given league, or empty if they have none (one team per user per league). */
+    public Optional<TeamInfoDto> findByUserIdAndLeagueId(UUID userId, Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/findByUserIdAndLeagueId.sql");
+        return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, userId, leagueId).stream().findFirst();
+    }
+
     /** Returns all fantasy teams belonging to the given user UUID. */
     public List<TeamInfoDto> findByUserId(UUID userId) {
         String sql = sqlLoader.load("/fantasy/teamsinfo/findByUserId.sql");
