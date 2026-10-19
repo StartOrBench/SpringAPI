@@ -104,21 +104,21 @@ class TeamInfoRepositoryTest {
     }
 
     @Test
-    void createCommissionerTeam_returnsCreatedTeam() {
+    void createTeam_returnsCreatedTeam() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(42L), eq("My Team"), eq(USER_ID)))
                 .thenReturn(List.of(sampleTeam()));
 
-        Optional<TeamInfoDto> result = repo.createCommissionerTeam(42L, USER_ID, "My Team");
+        Optional<TeamInfoDto> result = repo.createTeam(42L, USER_ID, "My Team");
 
         assertThat(result).contains(sampleTeam());
     }
 
     @Test
-    void createCommissionerTeam_userNotFound_returnsEmpty() {
+    void createTeam_userNotFound_returnsEmpty() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(42L), eq("My Team"), eq(USER_ID)))
                 .thenReturn(List.of());
 
-        Optional<TeamInfoDto> result = repo.createCommissionerTeam(42L, USER_ID, "My Team");
+        Optional<TeamInfoDto> result = repo.createTeam(42L, USER_ID, "My Team");
 
         assertThat(result).isEmpty();
     }
@@ -169,5 +169,35 @@ class TeamInfoRepositoryTest {
 
         assertThat(sql.chars().filter(c -> c == ';').count()).isEqualTo(1);
         assertThat(sql).endsWith(";");
+    }
+
+    @Test
+    void isTeamOwner_bindsTeamThenUser() {
+        UUID teamId = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(teamId), eq(USER_ID))).thenReturn(true);
+
+        assertThat(repo.isTeamOwner(USER_ID, teamId)).isTrue();
+    }
+
+    @Test
+    void isTeamOwner_notTheOwner_returnsFalse() {
+        UUID teamId = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(teamId), eq(USER_ID))).thenReturn(false);
+
+        assertThat(repo.isTeamOwner(USER_ID, teamId)).isFalse();
+    }
+
+    @Test
+    void findByUserIdAndLeagueId_found() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(42L))).thenReturn(List.of(sampleTeam()));
+
+        assertThat(repo.findByUserIdAndLeagueId(USER_ID, 42L)).contains(sampleTeam());
+    }
+
+    @Test
+    void findByUserIdAndLeagueId_noTeamInThatLeague_returnsEmpty() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(USER_ID), eq(42L))).thenReturn(List.of());
+
+        assertThat(repo.findByUserIdAndLeagueId(USER_ID, 42L)).isEmpty();
     }
 }

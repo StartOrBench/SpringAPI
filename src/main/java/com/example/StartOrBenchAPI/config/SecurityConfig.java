@@ -40,10 +40,11 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Public — no token required
+                // Public — no token required. The ways to obtain a token: user login (password or Google),
+                // registering an account to log in with, and the Python service's key exchange. Plus the
+                // Swagger docs, left open for dev work. Everything else — NFL data and stats included — needs a
+                // valid token (see anyRequest below).
                 .requestMatchers(HttpMethod.POST, "/login", "/register", "/oauth/google", "/service-auth/token").permitAll()
-                .requestMatchers(HttpMethod.GET, "/players/**", "/teams/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/stats/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
                 // --- Role-scoped rules ---

@@ -4,13 +4,16 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.LeagueUpdateDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.NewLeagueDto;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Data access for fantasy league records. */
 @Repository
@@ -58,6 +61,61 @@ public class FantasyLeagueRepository {
             return Optional.empty();
         }
     }
+
+    /** True if userId is the commissioner (owner) of the given league. */
+    public boolean isCommissioner(Long leagueId, UUID userId) {
+        String sql = sqlLoader.load("/fantasy/leagues/isCommissioner.sql");
+        Boolean result = jdbc.queryForObject(sql, Boolean.class, leagueId, userId);
+        return Boolean.TRUE.equals(result);
+    }
+
+    /**
+     * True if userId may delete the league: its commissioner, or — for an imported (non-SOB) league,
+     * which has no commissioner — any user linked to one of its teams.
+     */
+    public boolean canDeleteLeague(Long leagueId, UUID userId) {
+        String sql = sqlLoader.load("/fantasy/leagues/canDeleteLeague.sql");
+        Boolean result = jdbc.queryForObject(sql, Boolean.class, leagueId, userId, userId);
+        return Boolean.TRUE.equals(result);
+    }
+
+    /** Number of teams currently in the league. */
+    public int countTeams(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/leagues/countTeams.sql");
+        Integer count = jdbc.queryForObject(sql, Integer.class, leagueId);
+        return count == null ? 0 : count;
+    }
+
+    /** Applies the non-null fields of the update and returns the league, or empty if it doesn't exist. */
+    public Optional<FantasyLeagueDto> updateLeague(Long leagueId, LeagueUpdateDto update) {
+        try {
+            String sql = sqlLoader.load("/fantasy/leagues/updateLeague.sql");
+            MapSqlParameterSource parameters = new MapSqlParameterSource()
+                    .addValue("leagueId", leagueId)
+                    .addValue("leagueName", update.leagueName())
+                    .addValue("visibility", update.visibility() == null ? null : update.visibility().name())
+                    .addValue("joinPolicy", update.joinPolicy() == null ? null : update.joinPolicy().name())
+                    .addValue("numTeams", update.numTeams())
+                    .addValue("rosterSize", update.maxRosterSize())
+                    .addValue("rulesJson", update.rulesJson() == null ? null : objectMapper.writeValueAsString(update.rulesJson()));
+
+            List<Long> updated = namedJdbc.queryForList(sql, parameters, Long.class);
+            return updated.isEmpty() ? Optional.empty() : findById(leagueId);
+        } catch (JsonProcessingException e) {
+            // not "empty": the caller reads empty as "league not found"
+            throw new IllegalStateException("Unable to serialize league rules", e);
+        }
+    }
+
+    /**
+     * Deletes the league; its teams, rosters, schedule and matchups go with it via ON DELETE CASCADE.
+     * Returns true if a league was deleted.
+     */
+    public boolean deleteLeague(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/leagues/deleteLeague.sql");
+        return jdbc.update(sql, leagueId) > 0;
+    }
+
     // Invite new player to League
 
     // propose trade

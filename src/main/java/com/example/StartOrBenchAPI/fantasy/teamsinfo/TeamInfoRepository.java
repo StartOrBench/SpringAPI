@@ -35,6 +35,12 @@ public class TeamInfoRepository {
                    .stream().findFirst();
     }
 
+    /** Returns the user's team in the given league, or empty if they have none (one team per user per league). */
+    public Optional<TeamInfoDto> findByUserIdAndLeagueId(UUID userId, Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/findByUserIdAndLeagueId.sql");
+        return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, userId, leagueId).stream().findFirst();
+    }
+
     /** Returns all fantasy teams belonging to the given user UUID. */
     public List<TeamInfoDto> findByUserId(UUID userId) {
         String sql = sqlLoader.load("/fantasy/teamsinfo/findByUserId.sql");
@@ -45,6 +51,13 @@ public class TeamInfoRepository {
     public boolean isLeagueMate(UUID userId, UUID teamId) {
         String sql = sqlLoader.load("/fantasy/teamsinfo/isLeagueMate.sql");
         Boolean result = jdbc.queryForObject(sql, Boolean.class, userId, teamId);
+        return Boolean.TRUE.equals(result);
+    }
+
+    /** True if userId is the owner of the team identified by teamId. */
+    public boolean isTeamOwner(UUID userId, UUID teamId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/isTeamOwner.sql");
+        Boolean result = jdbc.queryForObject(sql, Boolean.class, teamId, userId);
         return Boolean.TRUE.equals(result);
     }
 
@@ -90,9 +103,9 @@ public class TeamInfoRepository {
         return upserted;
     }
 
-    /** Creates the commissioner's team for a newly-created league. */
-    public Optional<TeamInfoDto> createCommissionerTeam(Long leagueId, UUID userId, String teamName) {
-        String sql = sqlLoader.load("/fantasy/teamsinfo/createCommissionerTeam.sql");
+    /** Creates a user's team in a league (the commissioner's at league creation, an invitee's on accepting). */
+    public Optional<TeamInfoDto> createTeam(Long leagueId, UUID userId, String teamName) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/createTeam.sql");
         return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, leagueId, teamName, userId)
                 .stream().findFirst();
     }

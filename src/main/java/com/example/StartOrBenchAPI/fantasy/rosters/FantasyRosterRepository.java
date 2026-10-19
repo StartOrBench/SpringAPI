@@ -80,4 +80,29 @@ public class FantasyRosterRepository {
                 .toArray(SqlParameterSource[]::new);
         return namedJdbc.batchUpdate(sqlLoader.load("/upserts/fantasy_rosters_insert.sql"), inserts).length;
     }
+
+    /** Returns the team's roster entries with player/defense names and positions, starters first. */
+    public List<RosterPlayerDto> findDetailedByTeamId(UUID teamId) {
+        String sql = sqlLoader.load("/fantasy/rosters/findDetailedByTeamId.sql");
+        return jdbc.query(sql, RosterPlayerDto.ROW_MAPPER, teamId);
+    }
+
+    /** Like findDetailedByTeamId but row-locks the entries until the surrounding transaction ends. */
+    public List<RosterPlayerDto> lockRosterForLineup(UUID teamId) {
+        String sql = sqlLoader.load("/fantasy/rosters/lockRosterForLineup.sql");
+        return jdbc.query(sql, RosterPlayerDto.ROW_MAPPER, teamId);
+    }
+
+    /**
+     * Makes exactly the given roster entries (fantasy_rosters.id) the team's starters and benches the rest.
+     * Returns the number of entries whose status changed.
+     */
+    public int setStarters(UUID teamId, List<Integer> starterEntryIds) {
+        String sql = sqlLoader.load("/fantasy/rosters/setStarters.sql");
+        // an empty IN () is invalid SQL; ids are positive serials, so -1 matches nothing
+        List<Integer> ids = starterEntryIds.isEmpty() ? List.of(-1) : starterEntryIds;
+        return namedJdbc.update(sql, new org.springframework.jdbc.core.namedparam.MapSqlParameterSource()
+                .addValue("rosterId", teamId)
+                .addValue("ids", ids));
+    }
 }

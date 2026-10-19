@@ -1,6 +1,9 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.UpdateLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.ruleset.enums.JoinPolicy;
+import com.example.StartOrBenchAPI.fantasy.ruleset.enums.Visibility;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,11 +20,17 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -45,7 +54,7 @@ class FantasyLeagueControllerTest {
     private static final UUID COMMISSIONER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private FantasyLeagueDto sampleLeague() {
-        return new FantasyLeagueDto(1L, null, null, 2024, "Test League", 15, 10, null, null, NOW, NOW);
+        return new FantasyLeagueDto(1L, null, null, COMMISSIONER_ID, 2024, "Test League", Visibility.PRIVATE, JoinPolicy.COMMISSIONER_INVITE, 15, 10, null, null, null, NOW, NOW);
     }
 
     @Test
@@ -122,5 +131,70 @@ class FantasyLeagueControllerTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    void updateFantasyLeague_validRequest_returnsUpdatedLeague() throws Exception {
+        when(service.updateLeague(eq(1L), any(UpdateLeagueDto.class))).thenReturn(sampleLeague());
+
+        mockMvc.perform(put("/fantasy/leagues/update/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"leagueName": "Renamed", "numTeams": 12, "visibility": "PUBLIC"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leagueId").value(1))
+                .andExpect(jsonPath("$.commissionerId").value(COMMISSIONER_ID.toString()))
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"));
+    }
+
+    @Test
+    void updateFantasyLeague_blankName_returns400() throws Exception {
+        mockMvc.perform(put("/fantasy/leagues/update/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"leagueName": "   "}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateFantasyLeague_nonPositiveNumTeams_returns400() throws Exception {
+        mockMvc.perform(put("/fantasy/leagues/update/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"numTeams": 0}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateFantasyLeague_serviceRejects_passesThroughStatus() throws Exception {
+        when(service.updateLeague(eq(1L), any(UpdateLeagueDto.class)))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "season started"));
+
+        mockMvc.perform(put("/fantasy/leagues/update/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rosterPreset": "STANDARD", "scoringPreset": "FULL_PPR"}
+                                """))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void deleteFantasyLeague_returns204() throws Exception {
+        mockMvc.perform(delete("/fantasy/leagues/1"))
+                .andExpect(status().isNoContent());
+
+        verify(service).deleteLeague(1L);
+    }
+
+    @Test
+    void deleteFantasyLeague_noSuchLeague_returns404() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "League not found"))
+                .when(service).deleteLeague(99L);
+
+        mockMvc.perform(delete("/fantasy/leagues/99"))
+                .andExpect(status().isNotFound());
     }
 }

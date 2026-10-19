@@ -2,9 +2,10 @@ package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.CreateLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
-import com.example.StartOrBenchAPI.fantasy.leagues.dto.RulesetDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.UpdateLeagueDto;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -43,28 +44,31 @@ public class FantasyLeagueController {
                 .orElse(ResponseEntity.internalServerError().build());
     }
 
-    // Update League Information
-    //  this needs to be split into multiple options
-    //  i.e. update approval of a league player, delete / remove a player from a league
-    //  with proper permission scopes
-   @PutMapping("/update/{leagueId}")
-   public ResponseEntity<FantasyLeagueDto> updateFantasyLeague(@PathVariable Integer leagueId, @RequestBody RulesetDto ruleset){
-       //TODO
-        return null;
-   }
-
-    // invite player to League
-    // this must go through service layer and send out responses to all players on league for approval ( if flagged in rules )
-    @PutMapping("/invite/{leagueId}")
-    public ResponseEntity<FantasyLeagueDto> invitePlayerToLeague(@PathVariable Integer leagueId, @RequestBody String newUserEmail){
-        //TODO
-        return null;
+    /**
+     * PUT /fantasy/leagues/update/{leagueId} — commissioner (or ADMIN) edits name, size, visibility,
+     * join policy and/or the roster+scoring presets. Omitted fields are unchanged.
+     * 200 with the updated league, 400 invalid, 403 not the commissioner, 404 no such league, 409 not editable now.
+     */
+    @PreAuthorize("hasRole('ADMIN') or "
+            + "@fantasyLeagueRepository.isCommissioner(#leagueId, T(java.util.UUID).fromString(principal))")
+    @PutMapping("/update/{leagueId}")
+    public ResponseEntity<FantasyLeagueDto> updateFantasyLeague(
+            @PathVariable Long leagueId,
+            @Valid @RequestBody UpdateLeagueDto request) {
+        return ResponseEntity.ok(service.updateLeague(leagueId, request));
     }
 
-    // owner permission
+    /**
+     * DELETE /fantasy/leagues/{leagueId} — deletes the league and everything scoped to it (teams,
+     * rosters, schedule, matchups). Allowed for ADMIN and the commissioner of a native league; an
+     * imported league has no commissioner, so any user with a team in it may delete it.
+     * 204 on success, 403 not allowed, 404 no such league.
+     */
+    @PreAuthorize("hasRole('ADMIN') or "
+            + "@fantasyLeagueRepository.canDeleteLeague(#leagueId, T(java.util.UUID).fromString(principal))")
     @DeleteMapping("/{leagueId}")
-    public ResponseEntity<FantasyLeagueDto> deleteFantasyLeague(@PathVariable Integer leagueId){
-        //TODO
-        return null;
+    public ResponseEntity<Void> deleteFantasyLeague(@PathVariable Long leagueId) {
+        service.deleteLeague(leagueId);
+        return ResponseEntity.noContent().build();
     }
 }
