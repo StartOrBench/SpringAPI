@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.nullValue;
@@ -51,7 +52,9 @@ class NflPlayerWeeklyStatsControllerTest {
 
     @Test
     void allWeeklyPlayerStats_camelCaseKeysAndNullsStayNull() throws Exception {
-        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(StatsFixtures.weekly(PLAYER_ID, 2026, 5)));
+        NflPlayerWeeklyStatsDto row = StatsFixtures.weekly(PLAYER_ID, 2026, 5,
+                Map.of("passingYards", 300, "fantasyPointsPpr", new BigDecimal("24.4")));
+        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(row));
 
         mockMvc.perform(get("/stats/weekly/2026/5/all"))
                 .andExpect(status().isOk())

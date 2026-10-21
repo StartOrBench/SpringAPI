@@ -1,5 +1,7 @@
 package com.example.StartOrBenchAPI.stats;
 
+import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
+import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import org.junit.jupiter.api.Test;
@@ -108,6 +110,58 @@ class StatsSchemaContractTest {
         for (var file : files) {
             String sql = file.getContentAsString(StandardCharsets.UTF_8);
             for (String alias : aliasesOf(sql, "nfl_player_weekly_stats")) {
+                assertThat(columns).as(file.getFilename() + " " + alias).containsAll(selected(sql, alias));
+            }
+        }
+    }
+
+    @Test
+    void playerSeasonDtoMirrorsV14() throws Exception {
+        assertDtoMirrors(NflPlayerSeasonStatsDto.class, tableColumns("V14__create_nfl_player_seasonal_stats.sql"));
+    }
+
+    @Test
+    void playerSeasonMapperReadsEveryColumnAndKeepsNulls() throws Exception {
+        List<String> asked = new ArrayList<>();
+
+        NflPlayerSeasonStatsDto dto = NflPlayerSeasonStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+
+        assertThat(asked).containsExactlyElementsOf(tableColumns("V14__create_nfl_player_seasonal_stats.sql"));
+        assertThat(dto.games()).isNull();
+        assertThat(dto.fantasyPointsPpr()).isNull();
+    }
+
+    @Test
+    void simplifiedSeasonMapperReadsWhatItsQueriesSelectAndKeepsNulls() throws Exception {
+        List<String> asked = new ArrayList<>();
+
+        NflPlayerSimplifiedStatsDto dto = NflPlayerSimplifiedStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+
+        assertThat(tableColumns("V14__create_nfl_player_seasonal_stats.sql")).containsAll(asked);
+        for (String file : List.of("playerSeasonStatsSimplified.sql", "nflTeamPlayersSeasonStatsSimplified.sql")) {
+            String select = read("sql/stats/season/" + file).split("FROM")[0];
+            assertThat(selected(select, "s")).as(file).containsExactlyElementsOf(asked);
+        }
+        assertThat(dto.season()).isNull();
+        assertThat(dto.passingYards()).isNull();
+    }
+
+    @Test
+    void fullSeasonReadsSelectEveryColumnInOrder() throws Exception {
+        List<String> columns = tableColumns("V14__create_nfl_player_seasonal_stats.sql");
+        for (String file : List.of("playerSeasonStats.sql", "nflTeamPlayersSeasonStats.sql")) {
+            assertThat(selected(read("sql/stats/season/" + file), "s")).as(file).startsWith(columns.toArray(String[]::new));
+        }
+    }
+
+    @Test
+    void seasonReadsOnlyUseRealColumns() throws Exception {
+        List<String> columns = tableColumns("V14__create_nfl_player_seasonal_stats.sql");
+        var files = new PathMatchingResourcePatternResolver().getResources("classpath:sql/stats/season/*.sql");
+        assertThat(files).isNotEmpty();
+        for (var file : files) {
+            String sql = file.getContentAsString(StandardCharsets.UTF_8);
+            for (String alias : aliasesOf(sql, "nfl_player_seasonal_stats")) {
                 assertThat(columns).as(file.getFilename() + " " + alias).containsAll(selected(sql, alias));
             }
         }

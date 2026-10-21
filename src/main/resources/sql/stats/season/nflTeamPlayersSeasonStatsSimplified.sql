@@ -15,7 +15,6 @@ SELECT
     s.passing_yards_after_catch,
     s.passing_epa,
     s.pacr,
-    s.dakota,
     s.carries,
     s.rushing_yards,
     s.rushing_tds,

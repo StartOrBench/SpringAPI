@@ -1,10 +1,11 @@
 package com.example.StartOrBenchAPI.stats;
 
+import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 
 import java.lang.reflect.RecordComponent;
-import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -23,10 +24,21 @@ public final class StatsFixtures {
         }
     }
 
+    /** A weekly row with only its keys set, plus any extra component values. */
+    public static NflPlayerWeeklyStatsDto weekly(UUID playerId, int season, int week, Map<String, Object> stats) {
+        Map<String, Object> values = new HashMap<>(stats);
+        values.putAll(Map.of("playerId", playerId, "season", season, "week", week));
+        return record(NflPlayerWeeklyStatsDto.class, values);
+    }
+
     public static NflPlayerWeeklyStatsDto weekly(UUID playerId, int season, int week) {
-        return record(NflPlayerWeeklyStatsDto.class, Map.of(
-                "playerId", playerId, "season", season, "week", week, "seasonType", "REG",
-                "team", "KC", "opponentTeam", "BUF", "passingYards", 300,
-                "fantasyPoints", new BigDecimal("18.4"), "fantasyPointsPpr", new BigDecimal("24.4")));
+        return weekly(playerId, season, week, Map.of());
+    }
+
+    /** A season row with only its keys set, plus any extra component values. */
+    public static NflPlayerSeasonStatsDto season(UUID playerId, int season, Map<String, Object> stats) {
+        Map<String, Object> values = new HashMap<>(stats);
+        values.putAll(Map.of("playerId", playerId, "season", season));
+        return record(NflPlayerSeasonStatsDto.class, values);
     }
 }
