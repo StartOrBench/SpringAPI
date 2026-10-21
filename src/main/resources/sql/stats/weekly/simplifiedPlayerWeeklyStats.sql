@@ -16,7 +16,7 @@ SELECT
     p.full_name,
     p.position,
     t.full_name                       AS team,
-    w.fantasy_points_ppr,
+    w.fantasy_points_ppr              AS fantasy_points,
     ss.avg_fantasy_points,
     ss.total_fantasy_points,
     pw.fantasy_points_ppr                 AS prev_week_fantasy_points

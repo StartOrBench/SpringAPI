@@ -8,6 +8,7 @@ import com.example.StartOrBenchAPI.stats.season.dto.NflTeamSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflTeamWeeklyStatsDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -255,6 +256,24 @@ class StatsSchemaContractTest {
         assertThat(selected(select, "f")).containsExactlyElementsOf(columns);
         assertThat(dto.pointsAllowed()).isNull();
         assertThat(dto.fantasyPointsPpr()).isNull();
+    }
+
+    @Test
+    void simplifiedWeeklyQueriesOutputWhatTheirMapperReads() throws Exception {
+        List<String> asked = new ArrayList<>();
+        NflWeeklyStatsSimplifiedDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+        for (String file : List.of("topFivePerformers.sql", "simplifiedPlayerWeeklyStats.sql", "playerStatsByPosition.sql")) {
+            assertThat(outputColumns(read("sql/stats/weekly/" + file))).as(file).containsExactlyElementsOf(asked);
+        }
+    }
+
+    /** Output names of the final SELECT: the alias after AS, else the bare column. */
+    static List<String> outputColumns(String sql) {
+        String select = sql.substring(sql.lastIndexOf("\nSELECT\n") + 8, sql.indexOf("\nFROM ", sql.lastIndexOf("\nSELECT\n")));
+        return Arrays.stream(select.split(",\\s*\\n")).map(String::trim).map(item -> {
+            Matcher alias = Pattern.compile("(?i)\\bAS\\s+(\\w+)$").matcher(item);
+            return alias.find() ? alias.group(1) : item.substring(item.lastIndexOf('.') + 1);
+        }).toList();
     }
 
     /** Insert columns are the table's, :params are the DTO's components, and a conflict overwrites every non-key column. */

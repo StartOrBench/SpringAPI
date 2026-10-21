@@ -23,7 +23,7 @@ SELECT
     p.full_name,
     p.position,
     t.full_name                       AS team,
-    w.fantasy_points_ppr,
+    w.fantasy_points_ppr              AS fantasy_points,
     ss.avg_fantasy_points,
     ss.total_fantasy_points,
     pw.prev_week_fantasy_points
@@ -35,5 +35,5 @@ LEFT JOIN prev_week_stats pw ON w.player_id = pw.player_id
 WHERE w.season      = (SELECT season FROM current_season)
   AND w.week        = ?
   AND w.season_type = 'REG'
-ORDER BY w.fantasy_points DESC
+ORDER BY w.fantasy_points_ppr DESC
 LIMIT 5

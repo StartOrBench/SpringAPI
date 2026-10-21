@@ -15,7 +15,7 @@ SELECT
     p.full_name,
     p.position,
     t.full_name                       AS team,
-    w.fantasy_points_ppr,
+    w.fantasy_points_ppr              AS fantasy_points,
     ss.avg_fantasy_points,
     ss.total_fantasy_points,
     pw.fantasy_points_ppr                 AS prev_week_fantasy_points
@@ -31,7 +31,7 @@ LEFT JOIN nfl_player_weekly_stats pw
 WHERE w.season      = ?
   AND w.week        = ?
   AND w.season_type = 'REG'
-  AND w.fantasy_points IS NOT NULL
+  AND w.fantasy_points_ppr IS NOT NULL
   AND upper(p.position) = upper(?)
 -- player_id tiebreak keeps pages stable when scores tie
 ORDER BY w.fantasy_points_ppr DESC, p.full_name, p.player_id
