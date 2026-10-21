@@ -4,7 +4,10 @@ import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import com.example.StartOrBenchAPI.nflplayers.enums.NflPosition;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,9 +20,24 @@ import java.util.UUID;
 @RequestMapping("/stats/weekly")
 public class NflPlayerWeeklyStatsController {
     private final NflPlayerWeeklyStatsRepository repo;
+    private final NflPlayerWeeklyStatsService service;
 
-    public NflPlayerWeeklyStatsController(NflPlayerWeeklyStatsRepository repo){
+    public NflPlayerWeeklyStatsController(NflPlayerWeeklyStatsRepository repo, NflPlayerWeeklyStatsService service){
         this.repo = repo;
+        this.service = service;
+    }
+
+    /** POST /stats/weekly/final/batch — upserts final weekly player rows from the nightly stats job. Body is a bare
+     * JSON array (snake_case keys). Returns the number of rows written, or 400 if the list is empty, a row is
+     * missing a key, or a player doesn't exist. SERVICE role only (SecurityConfig).
+     */
+    @PostMapping("/final/batch")
+    public ResponseEntity<Integer> postFinalStatsBatch(@RequestBody @NotEmpty List<@Valid NflPlayerWeeklyStatsDto> rows) {
+        try {
+            return ResponseEntity.ok(service.upsertStats(rows));
+        } catch (DataIntegrityViolationException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     /** GET  /stats/weekly/{week}/top_five — returns the top 5 fantasy performers for the given week. */
