@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.stats;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflTeamSeasonStatsDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflTeamWeeklyStatsDto;
 import com.fasterxml.jackson.annotation.JsonAlias;
@@ -201,6 +202,33 @@ class StatsSchemaContractTest {
         assertThat(asked).containsExactlyElementsOf(columns);
         assertUpsertMirrors("nfl_team_seasonal_stats.sql", "V8__create_nfl_team_seasonal_stats.sql",
                 NflTeamSeasonStatsDto.class, List.of("team_id", "season"));
+    }
+
+    @Test
+    void liveWeeklyUpsertOnlyTouchesTheLiveDtosColumns() throws Exception {
+        List<String> table = tableColumns("V13__create_nfl_player_weekly_stats.sql");
+        List<String> keys = List.of("player_id", "season", "week");
+        List<String> live = new ArrayList<>();
+        for (RecordComponent c : NflPlayerWeeklyLiveStatsDto.class.getRecordComponents()) {
+            String column = NflPlayerWeeklyLiveStatsDto.class.getDeclaredField(c.getName()).getAnnotation(JsonAlias.class).value()[0];
+            assertThat(camel(column)).isEqualTo(c.getName());
+            live.add(column);
+        }
+        assertThat(table).containsAll(live);
+        assertThat(live).startsWith(keys.toArray(String[]::new));
+        assertThat(live).isSortedAccordingTo(java.util.Comparator.comparingInt(table::indexOf));
+
+        String sql = read("sql/upserts/nfl_player_weekly_stats_live.sql");
+        Matcher insert = Pattern.compile("insert into nfl_player_weekly_stats \\((.*?)\\)\\s*values \\((.*?)\\)\\s*on conflict \\((.*?)\\)", Pattern.DOTALL).matcher(sql);
+        assertThat(insert.find()).isTrue();
+        assertThat(Arrays.stream(insert.group(1).split(",")).map(String::trim).toList()).isEqualTo(live);
+        assertThat(Arrays.stream(insert.group(2).split(",")).map(s -> s.trim().substring(1)).toList())
+                .isEqualTo(live.stream().map(StatsSchemaContractTest::camel).toList());
+        assertThat(Arrays.stream(insert.group(3).split(",")).map(String::trim).toList()).isEqualTo(keys);
+        List<String> updated = new ArrayList<>();
+        Matcher set = Pattern.compile("(\\w+) = excluded\\.(\\w+)").matcher(sql);
+        while (set.find()) updated.add(set.group(1));
+        assertThat(updated).isEqualTo(live.subList(keys.size(), live.size()));
     }
 
     /** Insert columns are the table's, :params are the DTO's components, and a conflict overwrites every non-key column. */

@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -216,5 +218,40 @@ class NflPlayerWeeklyStatsControllerTest {
 
         mockMvc.perform(post("/stats/weekly/final/batch").contentType(MediaType.APPLICATION_JSON).content("[" + ROW + "]"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // what the pipeline's stat_line builds from a Sleeper line, after linking
+    private static final String LIVE_ROW = """
+            {"player_id": "00000000-0000-0000-0000-000000000001", "season": 2026, "week": 7, "completions": 22,
+             "attempts": 31, "passing_yards": 288, "passing_tds": 2, "passing_interceptions": 0, "carries": 3,
+             "rushing_yards": 11, "rushing_tds": 0, "receptions": 0, "targets": 0, "receiving_yards": 0,
+             "receiving_tds": 0, "fumbles_lost_total": 0, "fg_made": 0, "fg_att": 0, "fg_missed": 0, "pat_made": 0,
+             "pat_att": 0, "fantasy_points_ppr": 20.62}""";
+
+    @Test
+    void postLiveStatsBatch_bindsTheLivePayloadAndSkipsTheFinalUpsert() throws Exception {
+        when(service.upsertLiveStats(anyList())).thenReturn(1);
+
+        mockMvc.perform(post("/stats/weekly/live/batch").contentType(MediaType.APPLICATION_JSON).content("[" + LIVE_ROW + "]"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<NflPlayerWeeklyLiveStatsDto>> rows = ArgumentCaptor.forClass(List.class);
+        verify(service).upsertLiveStats(rows.capture());
+        verify(service, never()).upsertStats(anyList());
+        NflPlayerWeeklyLiveStatsDto got = rows.getValue().get(0);
+        assertThat(got.week()).isEqualTo(7);
+        assertThat(got.passingYards()).isEqualTo(288);
+        assertThat(got.fumblesLostTotal()).isZero();
+        assertThat(got.fantasyPointsPpr()).isEqualByComparingTo("20.62");
+    }
+
+    @Test
+    void postLiveStatsBatch_missingWeek_returns400() throws Exception {
+        mockMvc.perform(post("/stats/weekly/live/batch").contentType(MediaType.APPLICATION_JSON)
+                        .content("[" + LIVE_ROW.replace("\"week\": ", "\"ignored\": ") + "]"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
     }
 }

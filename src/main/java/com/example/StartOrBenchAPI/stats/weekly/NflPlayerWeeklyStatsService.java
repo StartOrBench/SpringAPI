@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,5 +19,11 @@ public class NflPlayerWeeklyStatsService {
     @Transactional
     public int upsertStats(List<NflPlayerWeeklyStatsDto> rows) {
         return repo.upsertBatch(rows);
+    }
+
+    /** Upserts the live box-score rows all-or-nothing. */
+    @Transactional
+    public int upsertLiveStats(List<NflPlayerWeeklyLiveStatsDto> rows) {
+        return repo.upsertLiveBatch(rows);
     }
 }

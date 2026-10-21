@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,5 +100,20 @@ class NflPlayerWeeklyStatsRepositoryTest {
         assertThat(batch.getValue()[0].getValue("passingYards")).isEqualTo(312);
         assertThat(batch.getValue()[0].getValue("fgMade60Plus")).isNull();          // null binds as SQL NULL
         assertThat(batch.getValue()[1].getValue("week")).isEqualTo(7);
+    }
+
+    @Test
+    void upsertLiveBatch_loadsTheLiveSqlAndBindsByName() {
+        when(sqlLoader.load("/upserts/nfl_player_weekly_stats_live.sql")).thenReturn("LIVE");
+        when(namedJdbc.batchUpdate(eq("LIVE"), any(SqlParameterSource[].class))).thenReturn(new int[]{1});
+
+        int written = repo.upsertLiveBatch(List.of(StatsFixtures.record(NflPlayerWeeklyLiveStatsDto.class,
+                Map.of("playerId", PLAYER_ID, "season", 2026, "week", 7, "passingYards", 288))));
+
+        assertThat(written).isEqualTo(1);
+        ArgumentCaptor<SqlParameterSource[]> batch = ArgumentCaptor.forClass(SqlParameterSource[].class);
+        verify(namedJdbc).batchUpdate(eq("LIVE"), batch.capture());
+        assertThat(batch.getValue()[0].getValue("passingYards")).isEqualTo(288);
+        assertThat(batch.getValue()[0].hasValue("passingEpa")).isFalse();          // live never sends nflverse-only columns
     }
 }

@@ -83,6 +83,7 @@ class SecurityConfigTest {
         when(teamInfoService.updateLeagueStandings(anyList())).thenReturn(1);
         when(nflScoresService.upsertScoreboard(anyList())).thenReturn(1);
         when(weeklyStatsService.upsertStats(anyList())).thenReturn(1);
+        when(weeklyStatsService.upsertLiveStats(anyList())).thenReturn(1);
         when(seasonStatsService.upsertStats(anyList())).thenReturn(1);
         when(teamWeeklyStatsService.upsertStats(anyList())).thenReturn(1);
         when(teamSeasonStatsService.upsertStats(anyList())).thenReturn(1);
@@ -297,7 +298,7 @@ class SecurityConfigTest {
 
     @ParameterizedTest
     @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch",
-                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch"})
+                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch", "/stats/weekly/live/batch"})
     void statsBatch_serviceToken_returns200(String path) throws Exception {
         mockMvc.perform(statsBatch(path).header("Authorization", token("stats-service", "SERVICE")))
                 .andExpect(status().isOk())
@@ -308,7 +309,8 @@ class SecurityConfigTest {
     @CsvSource({"/stats/weekly/final/batch, USER", "/stats/weekly/final/batch, ADMIN",
                 "/stats/season/final/batch, USER", "/stats/season/final/batch, ADMIN",
                 "/stats/weekly/team/final/batch, USER", "/stats/weekly/team/final/batch, ADMIN",
-                "/stats/season/team/final/batch, USER", "/stats/season/team/final/batch, ADMIN"})
+                "/stats/season/team/final/batch, USER", "/stats/season/team/final/batch, ADMIN",
+                "/stats/weekly/live/batch, USER", "/stats/weekly/live/batch, ADMIN"})
     void statsBatch_userOrAdminToken_returns403(String path, String role) throws Exception {
         mockMvc.perform(statsBatch(path).header("Authorization", token(USER_ID, role)))
                 .andExpect(status().isForbidden());
@@ -317,7 +319,7 @@ class SecurityConfigTest {
 
     @ParameterizedTest
     @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch",
-                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch"})
+                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch", "/stats/weekly/live/batch"})
     void statsBatch_noToken_returns403(String path) throws Exception {
         mockMvc.perform(statsBatch(path))
                 .andExpect(status().isForbidden());

@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -32,6 +33,13 @@ public class NflPlayerWeeklyStatsRepository {
     /** Upserts full weekly rows (one statement per row); returns the number of rows written. */
     public int upsertBatch(List<NflPlayerWeeklyStatsDto> rows) {
         String sql = sqlLoader.load("/upserts/nfl_player_weekly_stats.sql");
+        SqlParameterSource[] batch = rows.stream().map(SimplePropertySqlParameterSource::new).toArray(SqlParameterSource[]::new);
+        return Arrays.stream(namedJdbc.batchUpdate(sql, batch)).sum();
+    }
+
+    /** Upserts live box-score rows; only the live columns change on an existing row. Returns rows written. */
+    public int upsertLiveBatch(List<NflPlayerWeeklyLiveStatsDto> rows) {
+        String sql = sqlLoader.load("/upserts/nfl_player_weekly_stats_live.sql");
         SqlParameterSource[] batch = rows.stream().map(SimplePropertySqlParameterSource::new).toArray(SqlParameterSource[]::new);
         return Arrays.stream(namedJdbc.batchUpdate(sql, batch)).sum();
     }

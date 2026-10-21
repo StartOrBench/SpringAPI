@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import com.example.StartOrBenchAPI.nflplayers.enums.NflPosition;
@@ -35,6 +36,18 @@ public class NflPlayerWeeklyStatsController {
     public ResponseEntity<Integer> postFinalStatsBatch(@RequestBody @NotEmpty List<@Valid NflPlayerWeeklyStatsDto> rows) {
         try {
             return ResponseEntity.ok(service.upsertStats(rows));
+        } catch (DataIntegrityViolationException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    /** POST /stats/weekly/live/batch — upserts live box-score rows from the game-day job. Only the live columns
+     * change on an existing row, so the nightly final's other columns survive. Same responses as the final route.
+     */
+    @PostMapping("/live/batch")
+    public ResponseEntity<Integer> postLiveStatsBatch(@RequestBody @NotEmpty List<@Valid NflPlayerWeeklyLiveStatsDto> rows) {
+        try {
+            return ResponseEntity.ok(service.upsertLiveStats(rows));
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.badRequest().build();
         }
