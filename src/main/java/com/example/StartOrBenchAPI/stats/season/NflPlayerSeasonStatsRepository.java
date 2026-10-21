@@ -5,8 +5,12 @@ import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SimplePropertySqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,11 +19,20 @@ import java.util.UUID;
 @Repository
 public class NflPlayerSeasonStatsRepository {
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
     private final SqlLoader sqlLoader;
 
-    public NflPlayerSeasonStatsRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
+    public NflPlayerSeasonStatsRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, SqlLoader sqlLoader) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
         this.sqlLoader = sqlLoader;
+    }
+
+    /** Upserts full season rows (one statement per row); returns the number of rows written. */
+    public int upsertBatch(List<NflPlayerSeasonStatsDto> rows) {
+        String sql = sqlLoader.load("/upserts/nfl_player_seasonal_stats.sql");
+        SqlParameterSource[] batch = rows.stream().map(SimplePropertySqlParameterSource::new).toArray(SqlParameterSource[]::new);
+        return Arrays.stream(namedJdbc.batchUpdate(sql, batch)).sum();
     }
 
     /** Returns simplified season stats for a player in the given season, or empty if not found. */

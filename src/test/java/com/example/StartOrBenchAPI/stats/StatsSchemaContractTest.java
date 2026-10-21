@@ -167,6 +167,40 @@ class StatsSchemaContractTest {
         }
     }
 
+    @Test
+    void playerWeeklyUpsertMirrorsV13AndItsDto() throws Exception {
+        assertUpsertMirrors("nfl_player_weekly_stats.sql", "V13__create_nfl_player_weekly_stats.sql",
+                NflPlayerWeeklyStatsDto.class, List.of("player_id", "season", "week"));
+    }
+
+    @Test
+    void playerSeasonUpsertMirrorsV14AndItsDto() throws Exception {
+        assertUpsertMirrors("nfl_player_seasonal_stats.sql", "V14__create_nfl_player_seasonal_stats.sql",
+                NflPlayerSeasonStatsDto.class, List.of("player_id", "season"));
+    }
+
+    /** Insert columns are the table's, :params are the DTO's components, and a conflict overwrites every non-key column. */
+    static void assertUpsertMirrors(String file, String migration, Class<? extends Record> dto, List<String> keys) throws IOException {
+        String sql = read("sql/upserts/" + file);
+        List<String> columns = tableColumns(migration);
+        Matcher insert = Pattern.compile("insert into \\w+ \\((.*?)\\)\\s*values \\((.*?)\\)\\s*on conflict \\((.*?)\\)", Pattern.DOTALL).matcher(sql);
+        assertThat(insert.find()).as(file).isTrue();
+        assertThat(Arrays.stream(insert.group(1).split(",")).map(String::trim).toList()).as(file + " columns").containsExactlyElementsOf(columns);
+        List<String> params = new ArrayList<>();
+        Matcher p = Pattern.compile(":(\\w+)").matcher(insert.group(2));
+        while (p.find()) params.add(p.group(1));
+        assertThat(params).as(file + " params").containsExactlyElementsOf(
+                Arrays.stream(dto.getRecordComponents()).map(RecordComponent::getName).toList());
+        assertThat(Arrays.stream(insert.group(3).split(",")).map(String::trim).toList()).as(file + " conflict").isEqualTo(keys);
+        List<String> updated = new ArrayList<>();
+        Matcher set = Pattern.compile("(\\w+) = excluded\\.(\\w+)").matcher(sql);
+        while (set.find()) {
+            assertThat(set.group(2)).isEqualTo(set.group(1));
+            updated.add(set.group(1));
+        }
+        assertThat(updated).as(file + " update set").containsExactlyElementsOf(columns.stream().filter(c -> !keys.contains(c)).toList());
+    }
+
     static List<String> aliasesOf(String sql, String table) {
         Matcher m = Pattern.compile(table + "\\s+(?:as\\s+)?([a-z]+)\\b", Pattern.CASE_INSENSITIVE).matcher(sql);
         List<String> aliases = new ArrayList<>();
