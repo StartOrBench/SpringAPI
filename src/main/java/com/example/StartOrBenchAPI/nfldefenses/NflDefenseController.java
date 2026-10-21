@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.nfldefenses;
 
 import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseDto;
+import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseFantasyStatsDto;
 import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseWeeklyStatsDto;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,6 +52,18 @@ public class NflDefenseController {
     public ResponseEntity<NflDefenseWeeklyStatsDto> getWeeklyStats(
             @PathVariable String teamAbbr, @PathVariable int season, @PathVariable int week) {
         return repo.findWeeklyStats(teamAbbr.toUpperCase(), season, week)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * GET /defenses/{teamAbbr}/fantasy/{season}/{week} — the defense's fantasy D/ST line from Sleeper (points and
+     * yards allowed, its stat line, fantasyPointsPpr), or 404 if there's none yet. Written only by the live job, 2026 on.
+     */
+    @GetMapping("/{teamAbbr}/fantasy/{season}/{week}")
+    public ResponseEntity<NflDefenseFantasyStatsDto> getFantasyStats(
+            @PathVariable String teamAbbr, @PathVariable int season, @PathVariable int week) {
+        return repo.findFantasyStats(teamAbbr.toUpperCase(), season, week)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
