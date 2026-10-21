@@ -73,7 +73,7 @@ public class SecurityConfig {
                 // replaces every roster / standings row it names, so no user may hit these. Same for the live-stats
                 // job's scoreboard upserts.
                 .requestMatchers(HttpMethod.POST, "/fantasy/rosters/batch", "/fantasy/teams/standings/batch",
-                        "/nfl/scoreboard/batch").hasRole("SERVICE")
+                        "/nfl/scoreboard/batch", "/stats/weekly/*/batch", "/stats/season/*/batch").hasRole("SERVICE")
                 //
                 // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()
