@@ -1,8 +1,8 @@
 WITH season_stats AS (
     SELECT
         player_id,
-        ROUND(AVG(fantasy_points), 2) AS avg_fantasy_points,
-        ROUND(SUM(fantasy_points), 2) AS total_fantasy_points
+        ROUND(AVG(fantasy_points_ppr), 2) AS avg_fantasy_points,
+        ROUND(SUM(fantasy_points_ppr), 2) AS total_fantasy_points
     FROM nfl_player_weekly_stats
     WHERE season      = 2024
       AND season_type = 'REG'

@@ -1,4 +1,5 @@
 SELECT
+
     s.player_id,
     s.team,
     s.season,
