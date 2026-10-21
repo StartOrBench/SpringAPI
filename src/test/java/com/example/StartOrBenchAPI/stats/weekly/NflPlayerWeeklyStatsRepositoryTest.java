@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,20 +37,11 @@ class NflPlayerWeeklyStatsRepositoryTest {
         repo = new NflPlayerWeeklyStatsRepository(jdbc, sqlLoader);
     }
 
-    private NflPlayerWeeklyStatsDto sampleStats(int season, int week) {
-        return new NflPlayerWeeklyStatsDto(
-                PLAYER_ID, "KC", season, week, "REG", "BUF",
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, null, null,
-                0, 0, 0, 0, 0, 0, null, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, null, null, null, null,
-                0, new BigDecimal("18.4"), new BigDecimal("24.4")
-        );
-    }
 
     @Test
     void getAllPlayerWeeklyStats_returnsAllPlayersForSeasonAndWeek() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(2026), eq(5)))
-                .thenReturn(List.of(sampleStats(2026, 5)));
+                .thenReturn(List.of(StatsFixtures.weekly(PLAYER_ID, 2026, 5)));
 
         List<NflPlayerWeeklyStatsDto> results = repo.getAllPlayerWeeklyStats(2026, 5);
 

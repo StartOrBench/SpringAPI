@@ -1,0 +1,124 @@
+package com.example.StartOrBenchAPI.stats;
+
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+import java.io.IOException;
+import java.lang.reflect.RecordComponent;
+import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+/** Checks the stats DTOs and SQL against the migrations, which unit tests with mocked SQL can't see. */
+class StatsSchemaContractTest {
+    private static final Pattern COLUMN = Pattern.compile("^\\s+([a-z_0-9]+)\\s+(?:int|numeric|text|uuid)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
+
+    static String read(String path) throws IOException {
+        return new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    static List<String> tableColumns(String migration) throws IOException {
+        Matcher m = COLUMN.matcher(read("db/migration/" + migration));
+        List<String> columns = new ArrayList<>();
+        while (m.find()) columns.add(m.group(1));
+        return columns;
+    }
+
+    /** Column name to record component name: passing_2pt_conversions -> passing2ptConversions,
+     *  fg_made_0_19 -> fgMade0To19, fg_made_60_ -> fgMade60Plus. */
+    static String camel(String column) {
+        String c = column.replaceAll("_(\\d+)_(\\d+)$", "_$1To$2").replaceAll("_(\\d+)_$", "_$1Plus");
+        StringBuilder out = new StringBuilder();
+        String[] parts = c.split("_");
+        out.append(parts[0]);
+        for (int i = 1; i < parts.length; i++) out.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
+        return out.toString();
+    }
+
+    static List<String> selected(String sql, String alias) {
+        Matcher m = Pattern.compile("\\b" + alias + "\\.([a-z_0-9]+)").matcher(sql);
+        List<String> columns = new ArrayList<>();
+        while (m.find()) columns.add(m.group(1));
+        return columns;
+    }
+
+    static void assertDtoMirrors(Class<? extends Record> dto, List<String> columns) throws NoSuchFieldException {
+        List<String> components = Arrays.stream(dto.getRecordComponents()).map(RecordComponent::getName).toList();
+        assertThat(components).containsExactlyElementsOf(columns.stream().map(StatsSchemaContractTest::camel).toList());
+        for (String column : columns) {
+            JsonAlias alias = dto.getDeclaredField(camel(column)).getAnnotation(JsonAlias.class);
+            assertThat(alias).as(column).isNotNull();
+            assertThat(alias.value()).as(column).containsExactly(column);
+        }
+    }
+
+    /** A ResultSet that answers null to everything and records which columns were asked for. */
+    static ResultSet recordingResultSet(List<String> asked) {
+        return mock(ResultSet.class, invocation -> {
+            if (invocation.getArguments().length > 0 && invocation.getArgument(0) instanceof String col) asked.add(col);
+            return invocation.getMethod().getReturnType().isPrimitive() ? defaultPrimitive(invocation.getMethod().getReturnType()) : null;
+        });
+    }
+
+    static Object defaultPrimitive(Class<?> type) {
+        return type == boolean.class ? false : type == double.class ? 0.0 : type == float.class ? 0f : type == long.class ? 0L : 0;
+    }
+
+    @Test
+    void playerWeeklyDtoMirrorsV13() throws Exception {
+        assertDtoMirrors(NflPlayerWeeklyStatsDto.class, tableColumns("V13__create_nfl_player_weekly_stats.sql"));
+    }
+
+    @Test
+    void playerWeeklyMapperReadsEveryColumnAndKeepsNulls() throws Exception {
+        List<String> asked = new ArrayList<>();
+
+        NflPlayerWeeklyStatsDto dto = NflPlayerWeeklyStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+
+        assertThat(asked).containsExactlyElementsOf(tableColumns("V13__create_nfl_player_weekly_stats.sql"));
+        assertThat(dto.completions()).isNull();
+        assertThat(dto.passingEpa()).isNull();
+        assertThat(dto.fgMade60Plus()).isNull();
+    }
+
+    @Test
+    void fullWeeklyReadsSelectEveryColumnInOrder() throws Exception {
+        List<String> columns = tableColumns("V13__create_nfl_player_weekly_stats.sql");
+        for (String file : List.of("allPlayerWeeklyStats.sql", "playerWeeklyStats.sql")) {
+            assertThat(selected(read("sql/stats/weekly/" + file), "w")).as(file).startsWith(columns.toArray(String[]::new));
+        }
+    }
+
+    @Test
+    void weeklyReadsOnlyUseRealColumns() throws Exception {
+        List<String> columns = tableColumns("V13__create_nfl_player_weekly_stats.sql");
+        var files = new PathMatchingResourcePatternResolver().getResources("classpath:sql/stats/weekly/*.sql");
+        assertThat(files).isNotEmpty();
+        for (var file : files) {
+            String sql = file.getContentAsString(StandardCharsets.UTF_8);
+            for (String alias : aliasesOf(sql, "nfl_player_weekly_stats")) {
+                assertThat(columns).as(file.getFilename() + " " + alias).containsAll(selected(sql, alias));
+            }
+        }
+    }
+
+    static List<String> aliasesOf(String sql, String table) {
+        Matcher m = Pattern.compile(table + "\\s+(?:as\\s+)?([a-z]+)\\b", Pattern.CASE_INSENSITIVE).matcher(sql);
+        List<String> aliases = new ArrayList<>();
+        while (m.find()) {
+            if (!List.of("where", "group", "order", "join", "left", "on").contains(m.group(1).toLowerCase())) aliases.add(m.group(1));
+        }
+        return aliases;
+    }
+}

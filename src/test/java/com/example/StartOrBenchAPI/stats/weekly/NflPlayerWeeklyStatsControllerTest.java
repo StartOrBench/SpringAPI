@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
+import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,25 +37,29 @@ class NflPlayerWeeklyStatsControllerTest {
 
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    private NflPlayerWeeklyStatsDto sampleStats(int season, int week) {
-        return new NflPlayerWeeklyStatsDto(
-                PLAYER_ID, "KC", season, week, "REG", "BUF",
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, null, null,
-                0, 0, 0, 0, 0, 0, null, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, null, null, null, null,
-                0, new BigDecimal("18.4"), new BigDecimal("24.4")
-        );
-    }
 
     @Test
     void allWeeklyPlayerStats_found_returns200WithList() throws Exception {
-        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(sampleStats(2026, 5)));
+        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(StatsFixtures.weekly(PLAYER_ID, 2026, 5)));
 
         mockMvc.perform(get("/stats/weekly/2026/5/all"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
                 .andExpect(jsonPath("$[0].season").value(2026))
                 .andExpect(jsonPath("$[0].week").value(5));
+    }
+
+    @Test
+    void allWeeklyPlayerStats_camelCaseKeysAndNullsStayNull() throws Exception {
+        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(StatsFixtures.weekly(PLAYER_ID, 2026, 5)));
+
+        mockMvc.perform(get("/stats/weekly/2026/5/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].passingYards").value(300))
+                .andExpect(jsonPath("$[0].fantasyPointsPpr").value(24.4))
+                .andExpect(jsonPath("$[0].passing_yards").doesNotExist())
+                .andExpect(jsonPath("$[0].fgMade60Plus").value(nullValue()))
+                .andExpect(jsonPath("$[0].completions").value(nullValue()));
     }
 
     @Test
