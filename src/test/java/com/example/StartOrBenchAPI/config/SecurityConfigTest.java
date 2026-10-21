@@ -14,9 +14,13 @@ import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.season.NflPlayerSeasonStatsController;
 import com.example.StartOrBenchAPI.stats.season.NflPlayerSeasonStatsRepository;
 import com.example.StartOrBenchAPI.stats.season.NflPlayerSeasonStatsService;
+import com.example.StartOrBenchAPI.stats.season.NflTeamSeasonStatsController;
+import com.example.StartOrBenchAPI.stats.season.NflTeamSeasonStatsService;
 import com.example.StartOrBenchAPI.stats.weekly.NflPlayerWeeklyStatsController;
 import com.example.StartOrBenchAPI.stats.weekly.NflPlayerWeeklyStatsRepository;
 import com.example.StartOrBenchAPI.stats.weekly.NflPlayerWeeklyStatsService;
+import com.example.StartOrBenchAPI.stats.weekly.NflTeamWeeklyStatsController;
+import com.example.StartOrBenchAPI.stats.weekly.NflTeamWeeklyStatsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * unlike the controller tests), so role rules are checked against actual signed tokens.
  */
 @WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class,
-        NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class})
+        NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class,
+        NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -67,6 +72,8 @@ class SecurityConfigTest {
     @MockitoBean private NflPlayerWeeklyStatsService weeklyStatsService;
     @MockitoBean private NflPlayerSeasonStatsRepository seasonStatsRepository;
     @MockitoBean private NflPlayerSeasonStatsService seasonStatsService;
+    @MockitoBean private NflTeamWeeklyStatsService teamWeeklyStatsService;
+    @MockitoBean private NflTeamSeasonStatsService teamSeasonStatsService;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -77,6 +84,8 @@ class SecurityConfigTest {
         when(nflScoresService.upsertScoreboard(anyList())).thenReturn(1);
         when(weeklyStatsService.upsertStats(anyList())).thenReturn(1);
         when(seasonStatsService.upsertStats(anyList())).thenReturn(1);
+        when(teamWeeklyStatsService.upsertStats(anyList())).thenReturn(1);
+        when(teamSeasonStatsService.upsertStats(anyList())).thenReturn(1);
     }
 
     private String token(String subject, String role) {
@@ -275,18 +284,20 @@ class SecurityConfigTest {
         verifyNoInteractions(nflScoresService);
     }
 
-    // ---- POST /stats/{weekly,season}/final/batch ----
+    // ---- POST /stats/{weekly,season}[/team]/final/batch ----
 
     private MockHttpServletRequestBuilder statsBatch(String path) {
         return post(path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        [{"player_id":"00000000-0000-0000-0000-000000000003","season":2026,"week":6}]
+                        [{"player_id":"00000000-0000-0000-0000-000000000003",
+                          "team_id":"00000000-0000-0000-0000-000000000004","season":2026,"week":6}]
                         """);
     }
 
     @ParameterizedTest
-    @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch"})
+    @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch",
+                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch"})
     void statsBatch_serviceToken_returns200(String path) throws Exception {
         mockMvc.perform(statsBatch(path).header("Authorization", token("stats-service", "SERVICE")))
                 .andExpect(status().isOk())
@@ -295,18 +306,21 @@ class SecurityConfigTest {
 
     @ParameterizedTest
     @CsvSource({"/stats/weekly/final/batch, USER", "/stats/weekly/final/batch, ADMIN",
-                "/stats/season/final/batch, USER", "/stats/season/final/batch, ADMIN"})
+                "/stats/season/final/batch, USER", "/stats/season/final/batch, ADMIN",
+                "/stats/weekly/team/final/batch, USER", "/stats/weekly/team/final/batch, ADMIN",
+                "/stats/season/team/final/batch, USER", "/stats/season/team/final/batch, ADMIN"})
     void statsBatch_userOrAdminToken_returns403(String path, String role) throws Exception {
         mockMvc.perform(statsBatch(path).header("Authorization", token(USER_ID, role)))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(weeklyStatsService, seasonStatsService);
+        verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService);
     }
 
     @ParameterizedTest
-    @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch"})
+    @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch",
+                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch"})
     void statsBatch_noToken_returns403(String path) throws Exception {
         mockMvc.perform(statsBatch(path))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(weeklyStatsService, seasonStatsService);
+        verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService);
     }
 }

@@ -2,7 +2,9 @@ package com.example.StartOrBenchAPI.stats;
 
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
+import com.example.StartOrBenchAPI.stats.season.dto.NflTeamSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflTeamWeeklyStatsDto;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -177,6 +179,28 @@ class StatsSchemaContractTest {
     void playerSeasonUpsertMirrorsV14AndItsDto() throws Exception {
         assertUpsertMirrors("nfl_player_seasonal_stats.sql", "V14__create_nfl_player_seasonal_stats.sql",
                 NflPlayerSeasonStatsDto.class, List.of("player_id", "season"));
+    }
+
+    @Test
+    void teamWeeklyDtoMapperAndUpsertMirrorV10() throws Exception {
+        List<String> columns = tableColumns("V10__create_nfl_team_weekly_stats.sql");
+        assertDtoMirrors(NflTeamWeeklyStatsDto.class, columns);
+        List<String> asked = new ArrayList<>();
+        assertThat(NflTeamWeeklyStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0).defSacks()).isNull();
+        assertThat(asked).containsExactlyElementsOf(columns);
+        assertUpsertMirrors("nfl_team_weekly_stats.sql", "V10__create_nfl_team_weekly_stats.sql",
+                NflTeamWeeklyStatsDto.class, List.of("team_id", "season", "week"));
+    }
+
+    @Test
+    void teamSeasonDtoMapperAndUpsertMirrorV8() throws Exception {
+        List<String> columns = tableColumns("V8__create_nfl_team_seasonal_stats.sql");
+        assertDtoMirrors(NflTeamSeasonStatsDto.class, columns);
+        List<String> asked = new ArrayList<>();
+        assertThat(NflTeamSeasonStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0).games()).isNull();
+        assertThat(asked).containsExactlyElementsOf(columns);
+        assertUpsertMirrors("nfl_team_seasonal_stats.sql", "V8__create_nfl_team_seasonal_stats.sql",
+                NflTeamSeasonStatsDto.class, List.of("team_id", "season"));
     }
 
     /** Insert columns are the table's, :params are the DTO's components, and a conflict overwrites every non-key column. */
