@@ -4,15 +4,15 @@ WITH current_season AS (
 season_stats AS (
     SELECT
         player_id,
-        ROUND(AVG(fantasy_points), 2) AS avg_fantasy_points,
-        ROUND(SUM(fantasy_points), 2) AS total_fantasy_points
+        ROUND(AVG(fantasy_points_ppr), 2) AS avg_fantasy_points,
+        ROUND(SUM(fantasy_points_ppr), 2) AS total_fantasy_points
     FROM nfl_player_weekly_stats
     WHERE season = (SELECT season FROM current_season)
       AND season_type = 'REG'
     GROUP BY player_id
 ),
 prev_week_stats AS (
-    SELECT player_id, fantasy_points AS prev_week_fantasy_points
+    SELECT player_id, fantasy_points_ppr AS prev_week_fantasy_points
     FROM nfl_player_weekly_stats
     WHERE season = (SELECT season FROM current_season)
       AND week   = ? - 1
@@ -23,7 +23,7 @@ SELECT
     p.full_name,
     p.position,
     t.full_name                       AS team,
-    w.fantasy_points,
+    w.fantasy_points_ppr,
     ss.avg_fantasy_points,
     ss.total_fantasy_points,
     pw.prev_week_fantasy_points
