@@ -1,5 +1,7 @@
 package com.example.StartOrBenchAPI.stats;
 
+import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseFantasyStatsDto;
+import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflTeamSeasonStatsDto;
@@ -229,6 +231,30 @@ class StatsSchemaContractTest {
         Matcher set = Pattern.compile("(\\w+) = excluded\\.(\\w+)").matcher(sql);
         while (set.find()) updated.add(set.group(1));
         assertThat(updated).isEqualTo(live.subList(keys.size(), live.size()));
+    }
+
+    @Test
+    void defenseLiveDtoAndUpsertMirrorV24() throws Exception {
+        assertDtoMirrors(NflDefenseLiveStatsDto.class, tableColumns("V24__create_nfl_defense_weekly_stats.sql"));
+        assertUpsertMirrors("nfl_defense_weekly_stats.sql", "V24__create_nfl_defense_weekly_stats.sql",
+                NflDefenseLiveStatsDto.class, List.of("def_id", "season", "week"));
+    }
+
+    @Test
+    void defenseFantasyMapperReadsWhatItsQuerySelectsAndKeepsNulls() throws Exception {
+        List<String> columns = tableColumns("V24__create_nfl_defense_weekly_stats.sql");
+        List<String> asked = new ArrayList<>();
+
+        NflDefenseFantasyStatsDto dto = NflDefenseFantasyStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+
+        List<String> expected = new ArrayList<>(List.of("team_abbr"));
+        expected.addAll(columns);
+        assertThat(asked).containsExactlyElementsOf(expected);
+        String select = read("sql/nfldefenses/fantasyStats.sql").split("FROM")[0];
+        assertThat(selected(select, "d")).containsExactly("team_abbr");
+        assertThat(selected(select, "f")).containsExactlyElementsOf(columns);
+        assertThat(dto.pointsAllowed()).isNull();
+        assertThat(dto.fantasyPointsPpr()).isNull();
     }
 
     /** Insert columns are the table's, :params are the DTO's components, and a conflict overwrites every non-key column. */

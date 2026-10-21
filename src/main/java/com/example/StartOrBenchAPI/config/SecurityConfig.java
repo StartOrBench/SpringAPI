@@ -74,7 +74,8 @@ public class SecurityConfig {
                 // job's scoreboard upserts.
                 .requestMatchers(HttpMethod.POST, "/fantasy/rosters/batch", "/fantasy/teams/standings/batch",
                         "/nfl/scoreboard/batch", "/stats/weekly/*/batch", "/stats/season/*/batch",
-                        "/stats/weekly/team/*/batch", "/stats/season/team/*/batch").hasRole("SERVICE")
+                        "/stats/weekly/team/*/batch", "/stats/season/team/*/batch",
+                        "/stats/weekly/defense/live/batch").hasRole("SERVICE")
                 //
                 // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()

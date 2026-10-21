@@ -8,6 +8,8 @@ import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoService;
 import com.example.StartOrBenchAPI.nfldefenses.NflDefenseController;
 import com.example.StartOrBenchAPI.nfldefenses.NflDefenseRepository;
+import com.example.StartOrBenchAPI.nfldefenses.NflDefenseService;
+import com.example.StartOrBenchAPI.nfldefenses.NflDefenseStatsController;
 import com.example.StartOrBenchAPI.nflscores.NflScoresController;
 import com.example.StartOrBenchAPI.nflscores.NflScoresService;
 import com.example.StartOrBenchAPI.security.JwtUtil;
@@ -50,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class,
         NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class,
-        NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class})
+        NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class, NflDefenseStatsController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -74,6 +76,7 @@ class SecurityConfigTest {
     @MockitoBean private NflPlayerSeasonStatsService seasonStatsService;
     @MockitoBean private NflTeamWeeklyStatsService teamWeeklyStatsService;
     @MockitoBean private NflTeamSeasonStatsService teamSeasonStatsService;
+    @MockitoBean private NflDefenseService defenseService;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -87,6 +90,7 @@ class SecurityConfigTest {
         when(seasonStatsService.upsertStats(anyList())).thenReturn(1);
         when(teamWeeklyStatsService.upsertStats(anyList())).thenReturn(1);
         when(teamSeasonStatsService.upsertStats(anyList())).thenReturn(1);
+        when(defenseService.upsertLiveStats(anyList())).thenReturn(1);
     }
 
     private String token(String subject, String role) {
@@ -292,13 +296,15 @@ class SecurityConfigTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         [{"player_id":"00000000-0000-0000-0000-000000000003",
-                          "team_id":"00000000-0000-0000-0000-000000000004","season":2026,"week":6}]
+                          "team_id":"00000000-0000-0000-0000-000000000004",
+                          "def_id":"00000000-0000-0000-0000-000000000005","season":2026,"week":6}]
                         """);
     }
 
     @ParameterizedTest
     @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch",
-                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch", "/stats/weekly/live/batch"})
+                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch", "/stats/weekly/live/batch",
+                "/stats/weekly/defense/live/batch"})
     void statsBatch_serviceToken_returns200(String path) throws Exception {
         mockMvc.perform(statsBatch(path).header("Authorization", token("stats-service", "SERVICE")))
                 .andExpect(status().isOk())
@@ -310,19 +316,21 @@ class SecurityConfigTest {
                 "/stats/season/final/batch, USER", "/stats/season/final/batch, ADMIN",
                 "/stats/weekly/team/final/batch, USER", "/stats/weekly/team/final/batch, ADMIN",
                 "/stats/season/team/final/batch, USER", "/stats/season/team/final/batch, ADMIN",
-                "/stats/weekly/live/batch, USER", "/stats/weekly/live/batch, ADMIN"})
+                "/stats/weekly/live/batch, USER", "/stats/weekly/live/batch, ADMIN",
+                "/stats/weekly/defense/live/batch, USER", "/stats/weekly/defense/live/batch, ADMIN"})
     void statsBatch_userOrAdminToken_returns403(String path, String role) throws Exception {
         mockMvc.perform(statsBatch(path).header("Authorization", token(USER_ID, role)))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService);
+        verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService, defenseService);
     }
 
     @ParameterizedTest
     @CsvSource({"/stats/weekly/final/batch", "/stats/season/final/batch",
-                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch", "/stats/weekly/live/batch"})
+                "/stats/weekly/team/final/batch", "/stats/season/team/final/batch", "/stats/weekly/live/batch",
+                "/stats/weekly/defense/live/batch"})
     void statsBatch_noToken_returns403(String path) throws Exception {
         mockMvc.perform(statsBatch(path))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService);
+        verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService, defenseService);
     }
 }
