@@ -1,22 +1,36 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.security.JwtUtil;
+import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,29 +45,38 @@ class NflPlayerWeeklyStatsControllerTest {
     private NflPlayerWeeklyStatsRepository repo;
 
     @MockitoBean
+    private NflPlayerWeeklyStatsService service;
+
+    @MockitoBean
     private JwtUtil jwtUtil;
 
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    private NflPlayerWeeklyStatsDto sampleStats(int season, int week) {
-        return new NflPlayerWeeklyStatsDto(
-                PLAYER_ID, "KC", season, week, "REG", "BUF",
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, null, null,
-                0, 0, 0, 0, 0, 0, null, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, null, 0, null, null, null, null,
-                0, new BigDecimal("18.4"), new BigDecimal("24.4")
-        );
-    }
 
     @Test
     void allWeeklyPlayerStats_found_returns200WithList() throws Exception {
-        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(sampleStats(2026, 5)));
+        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(StatsFixtures.weekly(PLAYER_ID, 2026, 5)));
 
         mockMvc.perform(get("/stats/weekly/2026/5/all"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
                 .andExpect(jsonPath("$[0].season").value(2026))
                 .andExpect(jsonPath("$[0].week").value(5));
+    }
+
+    @Test
+    void allWeeklyPlayerStats_camelCaseKeysAndNullsStayNull() throws Exception {
+        NflPlayerWeeklyStatsDto row = StatsFixtures.weekly(PLAYER_ID, 2026, 5,
+                Map.of("passingYards", 300, "fantasyPointsPpr", new BigDecimal("24.4")));
+        when(repo.getAllPlayerWeeklyStats(2026, 5)).thenReturn(List.of(row));
+
+        mockMvc.perform(get("/stats/weekly/2026/5/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].passingYards").value(300))
+                .andExpect(jsonPath("$[0].fantasyPointsPpr").value(24.4))
+                .andExpect(jsonPath("$[0].passing_yards").doesNotExist())
+                .andExpect(jsonPath("$[0].fgMade60Plus").value(nullValue()))
+                .andExpect(jsonPath("$[0].completions").value(nullValue()));
     }
 
     @Test
@@ -148,5 +171,87 @@ class NflPlayerWeeklyStatsControllerTest {
 
         mockMvc.perform(get("/stats/weekly/2026/5/highest/QB?page=-1"))
                 .andExpect(status().isBadRequest());
+    }
+
+    private static final String ROW = """
+            {"player_id": "00000000-0000-0000-0000-000000000001", "season": 2026, "week": 6, "team": "LAR",
+             "passing_2pt_conversions": 1, "fg_made_60_": 2, "passing_epa": 0.42, "completions": null}""";
+
+    @Test
+    void postFinalStatsBatch_bindsSnakeCaseRows() throws Exception {
+        when(service.upsertStats(anyList())).thenReturn(1);
+
+        mockMvc.perform(post("/stats/weekly/final/batch").contentType(MediaType.APPLICATION_JSON).content("[" + ROW + "]"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<NflPlayerWeeklyStatsDto>> rows = ArgumentCaptor.forClass(List.class);
+        verify(service).upsertStats(rows.capture());
+        NflPlayerWeeklyStatsDto got = rows.getValue().get(0);
+        assertThat(got.playerId()).isEqualTo(PLAYER_ID);
+        assertThat(got.team()).isEqualTo("LAR");
+        assertThat(got.passing2ptConversions()).isEqualTo(1);
+        assertThat(got.fgMade60Plus()).isEqualTo(2);
+        assertThat(got.passingEpa()).isEqualByComparingTo("0.42");
+        assertThat(got.completions()).isNull();
+    }
+
+    @Test
+    void postFinalStatsBatch_emptyList_returns400() throws Exception {
+        mockMvc.perform(post("/stats/weekly/final/batch").contentType(MediaType.APPLICATION_JSON).content("[]"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void postFinalStatsBatch_missingKey_returns400() throws Exception {
+        mockMvc.perform(post("/stats/weekly/final/batch").contentType(MediaType.APPLICATION_JSON)
+                        .content("[" + ROW.replace("\"season\": ", "\"ignored\": ") + "]"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void postFinalStatsBatch_integrityViolation_returns400() throws Exception {
+        when(service.upsertStats(anyList())).thenThrow(new DataIntegrityViolationException("unknown player"));
+
+        mockMvc.perform(post("/stats/weekly/final/batch").contentType(MediaType.APPLICATION_JSON).content("[" + ROW + "]"))
+                .andExpect(status().isBadRequest());
+    }
+
+    // what the pipeline's stat_line builds from a Sleeper line, after linking
+    private static final String LIVE_ROW = """
+            {"player_id": "00000000-0000-0000-0000-000000000001", "season": 2026, "week": 7, "completions": 22,
+             "attempts": 31, "passing_yards": 288, "passing_tds": 2, "passing_interceptions": 0, "carries": 3,
+             "rushing_yards": 11, "rushing_tds": 0, "receptions": 0, "targets": 0, "receiving_yards": 0,
+             "receiving_tds": 0, "fumbles_lost_total": 0, "fg_made": 0, "fg_att": 0, "fg_missed": 0, "pat_made": 0,
+             "pat_att": 0, "fantasy_points_ppr": 20.62}""";
+
+    @Test
+    void postLiveStatsBatch_bindsTheLivePayloadAndSkipsTheFinalUpsert() throws Exception {
+        when(service.upsertLiveStats(anyList())).thenReturn(1);
+
+        mockMvc.perform(post("/stats/weekly/live/batch").contentType(MediaType.APPLICATION_JSON).content("[" + LIVE_ROW + "]"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<NflPlayerWeeklyLiveStatsDto>> rows = ArgumentCaptor.forClass(List.class);
+        verify(service).upsertLiveStats(rows.capture());
+        verify(service, never()).upsertStats(anyList());
+        NflPlayerWeeklyLiveStatsDto got = rows.getValue().get(0);
+        assertThat(got.week()).isEqualTo(7);
+        assertThat(got.passingYards()).isEqualTo(288);
+        assertThat(got.fumblesLostTotal()).isZero();
+        assertThat(got.fantasyPointsPpr()).isEqualByComparingTo("20.62");
+    }
+
+    @Test
+    void postLiveStatsBatch_missingWeek_returns400() throws Exception {
+        mockMvc.perform(post("/stats/weekly/live/batch").contentType(MediaType.APPLICATION_JSON)
+                        .content("[" + LIVE_ROW.replace("\"week\": ", "\"ignored\": ") + "]"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
     }
 }

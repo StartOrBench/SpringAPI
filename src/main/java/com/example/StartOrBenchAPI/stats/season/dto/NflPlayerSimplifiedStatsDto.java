@@ -9,39 +9,38 @@ public record NflPlayerSimplifiedStatsDto (
     // Identity
     UUID playerId,
     String team,
-    int season,
-    int games,
+    Integer season,
+    Integer games,
 
     // Passing
-    int completions,
-    int attempts,
-    int passingYards,
-    int passingTds,
-    int passingInterceptions,
-    int sacksSuffered,
-    int sackYardsLost,
-    int sackFumbles,
-    int passingAirYards,
-    int passingYardsAfterCatch,
+    Integer completions,
+    Integer attempts,
+    Integer passingYards,
+    Integer passingTds,
+    Integer passingInterceptions,
+    Integer sacksSuffered,
+    Integer sackYardsLost,
+    Integer sackFumbles,
+    Integer passingAirYards,
+    Integer passingYardsAfterCatch,
     BigDecimal passingEpa,
     BigDecimal pacr,
-    BigDecimal dakota,
 
     // Rushing
-    int carries,
-    int rushingYards,
-    int rushingTds,
-    int rushingFumbles,
+    Integer carries,
+    Integer rushingYards,
+    Integer rushingTds,
+    Integer rushingFumbles,
 
     // Receiving
-    int receptions,
-    int receivingYards,
-    int receivingTds,
-    int receivingAirYards,
-    int receivingYardsAfterCatch,
+    Integer receptions,
+    Integer receivingYards,
+    Integer receivingTds,
+    Integer receivingAirYards,
+    Integer receivingYardsAfterCatch,
 
     // Fantasy & shares
-    int specialTeamsTds,
+    Integer specialTeamsTds,
     BigDecimal fantasyPoints,
     BigDecimal fantasyPointsPpr
 
@@ -51,39 +50,38 @@ public record NflPlayerSimplifiedStatsDto (
                     // Identity
                     rs.getObject("player_id", UUID.class),
                     rs.getString("team"),
-                    rs.getInt("season"),
-                    rs.getInt("games"),
+                    rs.getObject("season", Integer.class),
+                    rs.getObject("games", Integer.class),
 
                     // Passing
-                    rs.getInt("completions"),
-                    rs.getInt("attempts"),
-                    rs.getInt("passing_yards"),
-                    rs.getInt("passing_tds"),
-                    rs.getInt("passing_interceptions"),
-                    rs.getInt("sacks_suffered"),
-                    rs.getInt("sack_yards_lost"),
-                    rs.getInt("sack_fumbles"),
-                    rs.getInt("passing_air_yards"),
-                    rs.getInt("passing_yards_after_catch"),
+                    rs.getObject("completions", Integer.class),
+                    rs.getObject("attempts", Integer.class),
+                    rs.getObject("passing_yards", Integer.class),
+                    rs.getObject("passing_tds", Integer.class),
+                    rs.getObject("passing_interceptions", Integer.class),
+                    rs.getObject("sacks_suffered", Integer.class),
+                    rs.getObject("sack_yards_lost", Integer.class),
+                    rs.getObject("sack_fumbles", Integer.class),
+                    rs.getObject("passing_air_yards", Integer.class),
+                    rs.getObject("passing_yards_after_catch", Integer.class),
                     rs.getBigDecimal("passing_epa"),
                     rs.getBigDecimal("pacr"),
-                    rs.getBigDecimal("dakota"),
 
                     // Rushing
-                    rs.getInt("carries"),
-                    rs.getInt("rushing_yards"),
-                    rs.getInt("rushing_tds"),
-                    rs.getInt("rushing_fumbles"),
+                    rs.getObject("carries", Integer.class),
+                    rs.getObject("rushing_yards", Integer.class),
+                    rs.getObject("rushing_tds", Integer.class),
+                    rs.getObject("rushing_fumbles", Integer.class),
 
                     // Receiving
-                    rs.getInt("receptions"),
-                    rs.getInt("receiving_yards"),
-                    rs.getInt("receiving_tds"),
-                    rs.getInt("receiving_air_yards"),
-                    rs.getInt("receiving_yards_after_catch"),
+                    rs.getObject("receptions", Integer.class),
+                    rs.getObject("receiving_yards", Integer.class),
+                    rs.getObject("receiving_tds", Integer.class),
+                    rs.getObject("receiving_air_yards", Integer.class),
+                    rs.getObject("receiving_yards_after_catch", Integer.class),
 
                     // Fantasy & shares
-                    rs.getInt("special_teams_tds"),
+                    rs.getObject("special_teams_tds", Integer.class),
                     rs.getBigDecimal("fantasy_points"),
                     rs.getBigDecimal("fantasy_points_ppr")
             );

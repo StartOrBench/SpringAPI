@@ -1,6 +1,8 @@
 package com.example.StartOrBenchAPI.nfldefenses;
 
 import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseDto;
+import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseFantasyStatsDto;
+import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseWeeklyStatsDto;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
@@ -12,9 +14,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -94,5 +98,30 @@ class NflDefenseControllerTest {
     @Test
     void weeklyStats_nonNumericSeason_returns400() throws Exception {
         mockMvc.perform(get("/defenses/KC/weekly/abc/3")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void fantasyStats_uppercasesTeamAndReturnsTheSleeperLine() throws Exception {
+        NflDefenseFantasyStatsDto line = StatsFixtures.record(NflDefenseFantasyStatsDto.class, Map.of(
+                "teamAbbr", "SEA", "defId", DEF, "season", 2026, "week", 6, "opponentTeam", "DEN",
+                "pointsAllowed", 17, "yardsAllowed", 168, "sacks", new BigDecimal("2.0"), "fantasyPointsPpr", new BigDecimal("3.0")));
+        when(repo.findFantasyStats("SEA", 2026, 6)).thenReturn(Optional.of(line));
+
+        mockMvc.perform(get("/defenses/sea/fantasy/2026/6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamAbbr").value("SEA"))
+                .andExpect(jsonPath("$.pointsAllowed").value(17))
+                .andExpect(jsonPath("$.yardsAllowed").value(168))
+                .andExpect(jsonPath("$.fantasyPointsPpr").value(3.0))
+                .andExpect(jsonPath("$.interceptions").value(nullValue()))
+                .andExpect(jsonPath("$.points_allowed").doesNotExist());
+    }
+
+    @Test
+    void fantasyStats_noRow_returns404() throws Exception {
+        when(repo.findFantasyStats("SEA", 2025, 6)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/defenses/SEA/fantasy/2025/6"))
+                .andExpect(status().isNotFound());
     }
 }

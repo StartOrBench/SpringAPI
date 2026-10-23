@@ -15,7 +15,6 @@ SELECT
     s.passing_yards_after_catch,
     s.passing_epa,
     s.pacr,
-    s.dakota,
     s.carries,
     s.rushing_yards,
     s.rushing_tds,
@@ -33,4 +32,4 @@ JOIN nfl_player_info p ON p.player_id = s.player_id
 JOIN nfl_team_info t   ON t.team_key  = p.team_key
 WHERE t.team_id = ?
   AND s.season  = ?
-ORDER BY s.fantasy_points DESC
+ORDER BY s.fantasy_points_ppr DESC
