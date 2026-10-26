@@ -52,8 +52,8 @@ public class LeagueInviteService {
     }
 
     /**
-     * Invites the account with this email to a native league. 404 if the league or account doesn't
-     * exist; 400 for inviting yourself; 409 for an imported league, a started draft, a full league, someone already in
+     * Invites the account with this email to a native league. 404 if the league or account doesn't exist
+     * 400 for inviting yourself, 409 for an imported league, a started draft, a full league, someone already in
      * the league, or someone who already has a pending invite.
      */
     @Transactional

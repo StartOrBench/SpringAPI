@@ -9,6 +9,7 @@
       <env name="PGHOST" value="localhost" />
       <env name="PGPORT" value="5432" />
       <env name="PGUSER" value="postgres" />
+      <env name="STATS_SERVICE_KEY" value="q6IFwxCOKhCj3nEnmRhRiDc1Qoto3hguuIRVtTKzVRM" />
     </envs>
     <option name="INCLUDE_PROVIDED_SCOPE" value="false" />
     <module name="StartOrBenchAPI" />
