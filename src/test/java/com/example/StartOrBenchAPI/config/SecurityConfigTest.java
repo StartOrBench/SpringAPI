@@ -11,6 +11,7 @@ import com.example.StartOrBenchAPI.nfldefenses.NflDefenseRepository;
 import com.example.StartOrBenchAPI.nfldefenses.NflDefenseService;
 import com.example.StartOrBenchAPI.nfldefenses.NflDefenseStatsController;
 import com.example.StartOrBenchAPI.nflscores.NflScoresController;
+import com.example.StartOrBenchAPI.nflscores.NflScoresRepository;
 import com.example.StartOrBenchAPI.nflscores.NflScoresService;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.season.NflPlayerSeasonStatsController;
@@ -69,6 +70,7 @@ class SecurityConfigTest {
     @MockitoBean private TeamInfoRepository teamInfoRepository;
     @MockitoBean private TeamInfoService teamInfoService;
     @MockitoBean private NflScoresService nflScoresService;
+    @MockitoBean private NflScoresRepository nflScoresRepository;
     @MockitoBean private NflDefenseRepository nflDefenseRepository;
     @MockitoBean private NflPlayerWeeklyStatsRepository weeklyStatsRepository;
     @MockitoBean private NflPlayerWeeklyStatsService weeklyStatsService;
@@ -137,7 +139,8 @@ class SecurityConfigTest {
         for (String path : List.of("/players/getAllActive", "/players/00000000-0000-0000-0000-000000000001",
                 "/players?name=mahomes", "/teams/KC", "/teams/KC/roster", "/stats/2025/playerStats/1",
                 "/stats/weekly/5/top_five", "/stats/weekly/2025/5/all", "/stats/weekly/2025/5/highest/QB",
-                "/defenses", "/defenses/KC", "/defenses/KC/weekly/2025/3")) {
+                "/stats/weekly/2025/5/live-points", "/defenses", "/defenses/KC", "/defenses/KC/weekly/2025/3",
+                "/defenses/fantasy/2025/5", "/nfl/scoreboard/today")) {
             mockMvc.perform(anyMethod("GET", path)).andExpect(status().isForbidden());
         }
     }
@@ -148,6 +151,12 @@ class SecurityConfigTest {
                 .andExpect(status().isNoContent());
         mockMvc.perform(anyMethod("GET", "/defenses/KC").header("Authorization", token(USER_ID, "USER")))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(anyMethod("GET", "/nfl/scoreboard/today").header("Authorization", token(USER_ID, "USER")))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(anyMethod("GET", "/stats/weekly/2025/5/live-points").header("Authorization", token(USER_ID, "USER")))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(anyMethod("GET", "/defenses/fantasy/2025/5").header("Authorization", token(USER_ID, "USER")))
+                .andExpect(status().isNoContent());
     }
 
     @Test

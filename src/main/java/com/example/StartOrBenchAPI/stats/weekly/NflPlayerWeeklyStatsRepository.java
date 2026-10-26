@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerLivePointsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
@@ -85,6 +86,16 @@ public class NflPlayerWeeklyStatsRepository {
     public List<NflPlayerWeeklyStatsDto> getAllPlayerWeeklyStats(int season, int week) {
         String sql = sqlLoader.load("/stats/weekly/allPlayerWeeklyStats.sql");
         return jdbc.query(sql, NflPlayerWeeklyStatsDto.ROW_MAPPER, season, week);
+    }
+
+    /**
+     * Returns {playerId, fantasyPointsPpr} for every player with a row in the given season/week
+     * (REG season only) — a lightweight projection for the live ticker's point sum, rather than the
+     * full stat line from getAllPlayerWeeklyStats.
+     */
+    public List<NflPlayerLivePointsDto> getLivePoints(int season, int week) {
+        String sql = sqlLoader.load("/stats/weekly/livePoints.sql");
+        return jdbc.query(sql, NflPlayerLivePointsDto.ROW_MAPPER, season, week);
     }
 
     /**

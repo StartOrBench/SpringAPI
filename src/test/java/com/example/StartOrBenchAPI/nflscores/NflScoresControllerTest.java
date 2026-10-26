@@ -18,8 +18,10 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(NflScoresController.class)
@@ -31,6 +33,9 @@ class NflScoresControllerTest {
 
     @MockitoBean
     private NflScoresService service;
+
+    @MockitoBean
+    private NflScoresRepository repo;
 
     @MockitoBean
     private JwtUtil jwtUtil;
@@ -91,5 +96,25 @@ class NflScoresControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("[" + GAME + "]"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void getToday_found_returns200WithList() throws Exception {
+        when(repo.findToday()).thenReturn(List.of(new NflScoresDto(401872964L, 2026, 4,
+                OffsetDateTime.parse("2026-10-02T00:15Z"), "in", "STATUS_IN_PROGRESS", 4, "14:11",
+                "CLE", 21, "PIT", 16)));
+
+        mockMvc.perform(get("/nfl/scoreboard/today"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].gameid").value(401872964))
+                .andExpect(jsonPath("$[0].home_team").value("CLE"))
+                .andExpect(jsonPath("$[0].away_score").value(16));
+    }
+
+    @Test
+    void getToday_none_returns204() throws Exception {
+        when(repo.findToday()).thenReturn(List.of());
+
+        mockMvc.perform(get("/nfl/scoreboard/today")).andExpect(status().isNoContent());
     }
 }

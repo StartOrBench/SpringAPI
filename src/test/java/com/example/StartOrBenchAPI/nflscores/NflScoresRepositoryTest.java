@@ -74,6 +74,26 @@ class NflScoresRepositoryTest {
     }
 
     @Test
+    void findToday_returnsGamesFromTheQuery() {
+        String sql = "/nflscores/findToday.sql";
+        when(sqlLoader.load(sql)).thenReturn("TODAY");
+        when(namedJdbc.query(eq("TODAY"), eq(NflScoresDto.ROW_MAPPER))).thenReturn(List.of(game(401872964L, 4)));
+
+        List<NflScoresDto> games = repo.findToday();
+
+        assertThat(games).hasSize(1);
+        assertThat(games.get(0).gameId()).isEqualTo(401872964L);
+    }
+
+    @Test
+    void findToday_none_returnsEmptyList() {
+        when(sqlLoader.load("/nflscores/findToday.sql")).thenReturn("TODAY");
+        when(namedJdbc.query(eq("TODAY"), eq(NflScoresDto.ROW_MAPPER))).thenReturn(List.of());
+
+        assertThat(repo.findToday()).isEmpty();
+    }
+
+    @Test
     void scoreboardSql_isASingleStatement_soItCanBeBatchedPerGame() {
         // a second statement in this file makes every batch fail with "Too many update results were returned"
         String sql = new SqlLoader().load(SCOREBOARD_SQL).replaceAll("(?m)--.*$", "").trim();

@@ -14,9 +14,11 @@ import java.util.List;
 @RequestMapping("/nfl/scoreboard")
 public class NflScoresController {
     private final NflScoresService service;
+    private final NflScoresRepository repo;
 
-    public NflScoresController(NflScoresService service) {
+    public NflScoresController(NflScoresService service, NflScoresRepository repo) {
         this.service = service;
+        this.repo = repo;
     }
 
     /** POST /nfl/scoreboard/batch — upserts live game state and scores from the live-stats pipeline.
@@ -36,5 +38,20 @@ public class NflScoresController {
         {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    /**
+     * GET /nfl/scoreboard/today — today's games (scores, clock, status), plus any still in
+     * progress, for the live ticker. 204 if there are none.
+     */
+    @GetMapping("/today")
+    public ResponseEntity<List<NflScoresDto>> getToday() {
+        List<NflScoresDto> games = repo.findToday();
+
+        if (games.isEmpty())
+        {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(games);
     }
 }

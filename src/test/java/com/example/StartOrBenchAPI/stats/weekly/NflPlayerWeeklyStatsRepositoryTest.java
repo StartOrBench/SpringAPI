@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerLivePointsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,26 @@ class NflPlayerWeeklyStatsRepositoryTest {
                 .thenReturn(List.of());
 
         assertThat(repo.getAllPlayerWeeklyStats(2026, 99)).isEmpty();
+    }
+
+    @Test
+    void getLivePoints_returnsPlayerIdAndFantasyPointsForSeasonAndWeek() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(2026), eq(5)))
+                .thenReturn(List.of(new NflPlayerLivePointsDto(PLAYER_ID, new java.math.BigDecimal("9.4"))));
+
+        List<NflPlayerLivePointsDto> results = repo.getLivePoints(2026, 5);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).playerId()).isEqualTo(PLAYER_ID);
+        assertThat(results.get(0).fantasyPointsPpr()).isEqualByComparingTo("9.4");
+    }
+
+    @Test
+    void getLivePoints_noRowsYet_returnsEmptyList() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(2026), eq(99)))
+                .thenReturn(List.of());
+
+        assertThat(repo.getLivePoints(2026, 99)).isEmpty();
     }
 
     @Test
