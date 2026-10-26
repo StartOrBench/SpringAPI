@@ -52,6 +52,12 @@ public class NflDefenseRepository {
         return jdbc.query(sql, NflDefenseFantasyStatsDto.ROW_MAPPER, teamAbbr, season, week).stream().findFirst();
     }
 
+    /** Every defense's fantasy D/ST line (Sleeper) for one week, for the live ticker's point sum. */
+    public List<NflDefenseFantasyStatsDto> findAllFantasyStats(int season, int week) {
+        String sql = sqlLoader.load("/nfldefenses/fantasyStatsAll.sql");
+        return jdbc.query(sql, NflDefenseFantasyStatsDto.ROW_MAPPER, season, week);
+    }
+
     /** Upserts full D/ST rows from the live job (one statement per row); returns the number of rows written. */
     public int upsertLiveBatch(List<NflDefenseLiveStatsDto> rows) {
         String sql = sqlLoader.load("/upserts/nfl_defense_weekly_stats.sql");

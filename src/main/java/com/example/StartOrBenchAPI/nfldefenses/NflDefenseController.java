@@ -67,4 +67,18 @@ public class NflDefenseController {
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
+
+    /**
+     * GET /defenses/fantasy/{season}/{week} — every defense's fantasy D/ST line (Sleeper) for one
+     * week, for the live ticker's point sum. 204 if there are none yet.
+     */
+    @GetMapping("/fantasy/{season}/{week}")
+    public ResponseEntity<List<NflDefenseFantasyStatsDto>> getAllFantasyStats(
+            @PathVariable int season, @PathVariable int week) {
+        List<NflDefenseFantasyStatsDto> stats = repo.findAllFantasyStats(season, week);
+        if (stats.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(stats);
+    }
 }

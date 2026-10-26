@@ -124,4 +124,24 @@ class NflDefenseControllerTest {
         mockMvc.perform(get("/defenses/SEA/fantasy/2025/6"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void allFantasyStats_found_returns200WithList() throws Exception {
+        NflDefenseFantasyStatsDto line = StatsFixtures.record(NflDefenseFantasyStatsDto.class, Map.of(
+                "teamAbbr", "SEA", "defId", DEF, "season", 2026, "week", 6, "opponentTeam", "DEN",
+                "pointsAllowed", 17, "yardsAllowed", 168, "sacks", new BigDecimal("2.0"), "fantasyPointsPpr", new BigDecimal("3.0")));
+        when(repo.findAllFantasyStats(2026, 6)).thenReturn(List.of(line));
+
+        mockMvc.perform(get("/defenses/fantasy/2026/6"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].teamAbbr").value("SEA"))
+                .andExpect(jsonPath("$[0].fantasyPointsPpr").value(3.0));
+    }
+
+    @Test
+    void allFantasyStats_none_returns204() throws Exception {
+        when(repo.findAllFantasyStats(2026, 99)).thenReturn(List.of());
+
+        mockMvc.perform(get("/defenses/fantasy/2026/99")).andExpect(status().isNoContent());
+    }
 }

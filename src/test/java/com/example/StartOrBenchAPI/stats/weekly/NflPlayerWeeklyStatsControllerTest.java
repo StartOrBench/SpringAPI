@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.stats.weekly;
 
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerLivePointsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
@@ -62,6 +63,24 @@ class NflPlayerWeeklyStatsControllerTest {
                 .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
                 .andExpect(jsonPath("$[0].season").value(2026))
                 .andExpect(jsonPath("$[0].week").value(5));
+    }
+
+    @Test
+    void livePoints_found_returns200WithList() throws Exception {
+        when(repo.getLivePoints(2026, 5)).thenReturn(
+                List.of(new NflPlayerLivePointsDto(PLAYER_ID, new BigDecimal("9.4"))));
+
+        mockMvc.perform(get("/stats/weekly/2026/5/live-points"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
+                .andExpect(jsonPath("$[0].fantasyPointsPpr").value(9.4));
+    }
+
+    @Test
+    void livePoints_none_returns204() throws Exception {
+        when(repo.getLivePoints(2026, 99)).thenReturn(List.of());
+
+        mockMvc.perform(get("/stats/weekly/2026/99/live-points")).andExpect(status().isNoContent());
     }
 
     @Test

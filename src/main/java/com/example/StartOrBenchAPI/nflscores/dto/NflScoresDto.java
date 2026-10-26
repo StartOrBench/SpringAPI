@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import org.springframework.jdbc.core.RowMapper;
 
 import java.time.OffsetDateTime;
 
@@ -22,4 +23,20 @@ public record NflScoresDto(
         @JsonProperty("home_score")     @NotNull @PositiveOrZero Integer homeScore,
         @JsonProperty("away_team")      @NotBlank @Size(max = 3) String awayTeam,
         @JsonProperty("away_score")     @NotNull @PositiveOrZero Integer awayScore
-) {}
+) {
+    public static final RowMapper<NflScoresDto> ROW_MAPPER = (rs, rowNum) ->
+            new NflScoresDto(
+                    rs.getLong("gameid"),
+                    rs.getInt("season"),
+                    rs.getInt("week"),
+                    rs.getObject("game_datetime", OffsetDateTime.class),
+                    rs.getString("game_state"),
+                    rs.getString("game_status"),
+                    rs.getInt("period"),
+                    rs.getString("gameclock"),
+                    rs.getString("home_team"),
+                    rs.getInt("home_score"),
+                    rs.getString("away_team"),
+                    rs.getInt("away_score")
+            );
+}

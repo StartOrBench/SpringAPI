@@ -44,4 +44,13 @@ public class NflScoresRepository {
                 .toArray(SqlParameterSource[]::new);
         return Arrays.stream(namedJdbc.batchUpdate(sql, batch)).sum();
     }
+
+    /**
+     * Today's games, plus any still in progress regardless of date (so a late-finishing game stays
+     * visible past local midnight). Ordered by kickoff.
+     */
+    public List<NflScoresDto> findToday() {
+        String sql = sqlLoader.load("/nflscores/findToday.sql");
+        return namedJdbc.query(sql, NflScoresDto.ROW_MAPPER);
+    }
 }

@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
+import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerLivePointsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
@@ -122,6 +123,20 @@ public class NflPlayerWeeklyStatsController {
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.ok(stats);
+    }
+
+    /**
+     * GET /stats/weekly/{season}/{week}/live-points — {playerId, fantasyPointsPpr} for every player
+     * with a row in the given season/week (REG only), for the live ticker's point sum. 204 if none.
+     */
+    @GetMapping("/{season}/{week}/live-points")
+    public ResponseEntity<List<NflPlayerLivePointsDto>> livePoints(@PathVariable int season, @PathVariable int week) {
+        List<NflPlayerLivePointsDto> points = repo.getLivePoints(season, week);
+
+        if (points.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(points);
     }
 
     /**

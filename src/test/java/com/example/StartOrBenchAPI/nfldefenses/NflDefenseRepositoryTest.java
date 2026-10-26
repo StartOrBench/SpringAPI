@@ -80,6 +80,22 @@ class NflDefenseRepositoryTest {
     }
 
     @Test
+    void findAllFantasyStats_bindsSeasonWeekAndLoadsBulkFantasySql() {
+        when(sqlLoader.load("/nfldefenses/fantasyStatsAll.sql")).thenReturn("FANTASY_ALL");
+
+        repo.findAllFantasyStats(2026, 6);
+
+        verify(jdbc).query(eq("FANTASY_ALL"), any(RowMapper.class), eq(2026), eq(6));
+    }
+
+    @Test
+    void findAllFantasyStats_none_returnsEmptyList() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(2026), eq(99))).thenReturn(List.of());
+
+        assertThat(repo.findAllFantasyStats(2026, 99)).isEmpty();
+    }
+
+    @Test
     void upsertLiveBatch_loadsTheUpsertSqlAndBindsByName() {
         UUID sea = UUID.fromString("00000000-0000-0000-0000-0000000000d2");
         when(sqlLoader.load("/upserts/nfl_defense_weekly_stats.sql")).thenReturn("UPSERT");
