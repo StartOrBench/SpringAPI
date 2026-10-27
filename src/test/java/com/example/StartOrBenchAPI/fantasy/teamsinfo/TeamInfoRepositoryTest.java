@@ -104,6 +104,27 @@ class TeamInfoRepositoryTest {
     }
 
     @Test
+    void findByLeagueId_returnsTeams() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(42L)))
+                .thenReturn(List.of(sampleTeam()));
+
+        List<TeamInfoDto> results = repo.findByLeagueId(42L);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).userTeamId()).isEqualTo(TEAM_ID);
+    }
+
+    @Test
+    void findByLeagueId_noTeams_returnsEmptyList() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(42L)))
+                .thenReturn(List.of());
+
+        List<TeamInfoDto> results = repo.findByLeagueId(42L);
+
+        assertThat(results).isEmpty();
+    }
+
+    @Test
     void createTeam_returnsCreatedTeam() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(42L), eq("My Team"), eq(USER_ID)))
                 .thenReturn(List.of(sampleTeam()));

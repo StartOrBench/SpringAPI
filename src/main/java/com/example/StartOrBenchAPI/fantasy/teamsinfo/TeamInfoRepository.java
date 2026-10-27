@@ -47,6 +47,15 @@ public class TeamInfoRepository {
         return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, userId);
     }
 
+    /**
+     * Returns every team in the given league, ordered wins desc, losses asc, tot_points desc
+     * (standard record-then-points-for tiebreak) so callers get standings order for free.
+     */
+    public List<TeamInfoDto> findByLeagueId(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/teamsinfo/findByLeagueId.sql");
+        return jdbc.query(sql, TeamInfoDto.ROW_MAPPER, leagueId);
+    }
+
     /** True if userId owns a team in the same league as the team identified by teamId. */
     public boolean isLeagueMate(UUID userId, UUID teamId) {
         String sql = sqlLoader.load("/fantasy/teamsinfo/isLeagueMate.sql");

@@ -100,6 +100,25 @@ class TeamInfoControllerTest {
     }
 
     @Test
+    void getByLeagueId_returnsTeams() throws Exception {
+        when(repo.findByLeagueId(42L)).thenReturn(List.of(sampleTeam()));
+
+        mockMvc.perform(get("/fantasy/teams").param("leagueId", "42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].userTeamId").value(TEAM_ID.toString()))
+                .andExpect(jsonPath("$[0].leagueId").value(42));
+    }
+
+    @Test
+    void getByLeagueId_noTeams_returnsEmptyList() throws Exception {
+        when(repo.findByLeagueId(42L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/fantasy/teams").param("leagueId", "42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
     void postLeagueStandingsBatch_bindsCurrentWeek() throws Exception {
         when(service.updateLeagueStandings(anyList())).thenReturn(1);
 

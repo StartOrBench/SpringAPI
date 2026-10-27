@@ -52,6 +52,18 @@ public class TeamInfoController {
         return repo.findByUserId(userId);
     }
 
+    /**
+     * GET /fantasy/teams?leagueId={leagueId} — returns every team in the league, ordered by
+     * standings (wins desc, losses asc, tot_points desc). League-scoped, so any member of the
+     * league may read it, not just the team owner — same rule as {@link #getById}.
+     */
+    @PreAuthorize("hasRole('ADMIN') or "
+            + "@teamInfoRepository.isLeagueMember(T(java.util.UUID).fromString(principal), #leagueId)")
+    @GetMapping(params = "leagueId")
+    public List<TeamInfoDto> getByLeagueId(@RequestParam Long leagueId) {
+        return repo.findByLeagueId(leagueId);
+    }
+
     /** POST /fantasy/teams/standings/batch — upserts weekly standings for 3rd party fantasy leagues.
      * Body is a bare JSON array of teams. Returns the number of rows upserted, or 400 if the list is
      * empty, a team is invalid, or a league_id doesn't exist. Restricted to the SERVICE role in SecurityConfig —
