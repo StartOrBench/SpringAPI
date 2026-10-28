@@ -41,7 +41,7 @@ class FantasyRosterControllerTest {
     private static final OffsetDateTime NOW = OffsetDateTime.now();
 
     private FantasyRosterDto sampleEntry() {
-        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW, "KC");
+        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW, "KC", null);
     }
 
     @Test

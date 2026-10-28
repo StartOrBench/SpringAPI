@@ -18,7 +18,8 @@ SELECT
     w.fantasy_points_ppr              AS fantasy_points,
     ss.avg_fantasy_points,
     ss.total_fantasy_points,
-    pw.fantasy_points_ppr                 AS prev_week_fantasy_points
+    pw.fantasy_points_ppr                 AS prev_week_fantasy_points,
+    p.headshot_url
 FROM nfl_player_weekly_stats w
 JOIN nfl_player_info p          ON p.player_id    = w.player_id
 JOIN nfl_team_info t            ON t.team_key     = p.team_key
