@@ -116,3 +116,37 @@ a settled week changes nothing. Scoring: players use the stored full-PPR points 
 doesn't pay; kickers score 3/4/5 for a field goal under 40/40-49/50+ yards, 1 per extra point and -1 per missed field
 goal; defenses use their stored fantasy points.
 
+## Lineup lock and trades (native leagues, in season)
+
+Once a league is `IN_SEASON`, a player or defense is **locked** for the week as soon as its own NFL team's game
+starts. Locked players can't move in or out of a lineup and can't be traded until the week rolls over (the next
+settlement). Players whose game hasn't started stay free, so a Thursday player is locked on Thursday while Sunday
+players can still be changed. A team on its bye is never locked. Before the season starts nothing is locked.
+
+### Set lineup
+PUT http://localhost:8080/fantasy/rosters/{teamId}/lineup  with `{"playerIds": [...], "defIds": [...]}`
+
+The submitted starters are compared with the current lineup. If the change benches a locked starter, starts a locked
+bench player, or leaves a locked starter out of the list, the whole request is refused and nothing changes:
+```json
+{ "status": 409, "message": "Patrick Mahomes is locked: their game this week has started, so they can't be moved in or out of the lineup" }
+```
+Sending the same lineup again (or changing only unlocked players) still works. Other errors are unchanged
+(400 invalid lineup, 404 no team, 409 imported league). A 409 with "no lineup for week N yet" means the league has no
+lineup rows for its current week, which shouldn't happen.
+
+### Trades
+`POST /fantasy/leagues/{id}/trades` (propose), `POST /fantasy/trades/{id}/accept` and `.../reverse` return **409**
+when any player or defense in the trade is locked:
+```json
+{ "status": 409, "message": "Alpha One is locked: their game this week has started, so they can't be traded until the week rolls over" }
+```
+Declining and cancelling are always allowed. After an accepted (or reversed) trade, each team's lineup for the current
+week is updated: a traded-away starter leaves that team's lineup and arrives on the other team's bench.
+
+A trade's `status` can now also be **`EXPIRED`** (filter `?status=EXPIRED` works). A PENDING trade expires when it is older
+than 48 hours (`trades.pending-ttl-hours`) or when one of its assets becomes locked. This happens when the trade is read,
+listed, accepted, declined or cancelled; acting on a trade that has just expired returns 409 `"This trade has expired"`.
+A `TRADE_EXPIRED` event is added to the league history with no actor (`payload.system = true`, `payload.reason` is
+`TIME_LIMIT` or `ASSET_LOCKED`).
+

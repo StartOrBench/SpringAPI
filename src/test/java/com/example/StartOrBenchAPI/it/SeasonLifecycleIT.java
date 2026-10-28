@@ -61,7 +61,9 @@ class SeasonLifecycleIT extends PostgresIT {
     @EnableTransactionManagement
     @Import({SqlLoader.class, FantasyLeagueRepository.class, TeamInfoRepository.class, DraftRepository.class,
             FantasyRosterRepository.class, LeagueEventRepository.class, SeasonRepository.class, DraftService.class,
-            ScheduleService.class, SeasonService.class, FantasyLineupService.class, SeasonStartListener.class})
+            ScheduleService.class, SeasonService.class, FantasyLineupService.class, SeasonStartListener.class,
+            com.example.StartOrBenchAPI.fantasy.lock.LineupLockRepository.class,
+            com.example.StartOrBenchAPI.fantasy.lock.LineupLockService.class})
     static class Config {
         @Bean DataSource appDataSource() {
             // a fresh connection per transaction (REQUIRES_NEW needs two), all pointed at the test schema

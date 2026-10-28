@@ -98,6 +98,16 @@ public class TradeRepository {
         jdbc.update(sql, status.name(), tradeId);
     }
 
+    /** Moves a still-PENDING trade to EXPIRED; returns false if it was no longer pending. */
+    public boolean markExpired(UUID tradeId) {
+        return jdbc.update(sqlLoader.load("/fantasy/trades/setExpired.sql"), tradeId) > 0;
+    }
+
+    /** Ids of the league's PENDING trades, oldest first. */
+    public List<UUID> findPendingIds(Long leagueId) {
+        return jdbc.queryForList(sqlLoader.load("/fantasy/trades/pendingIds.sql"), UUID.class, leagueId);
+    }
+
     public void markReversed(UUID tradeId, UUID reversedBy) {
         String sql = sqlLoader.load("/fantasy/trades/setReversed.sql");
         jdbc.update(sql, reversedBy, tradeId);

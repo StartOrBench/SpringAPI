@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.fantasy.leagues.FantasyLeagueRepository;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.lock.LineupLockService;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.SetLineupDto;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
@@ -28,9 +29,11 @@ import java.util.UUID;
 /**
  * Sets which players a native-league team starts. The owner picks the full set of starters; the service checks
  * they're all on the team's roster and fit the league's lineup slots, then saves it as is_starter on the roster (and, once the season is on, as the current week's lineup).
- * There is no game-time lock yet: a lineup can be changed at any time.
+ * Once the season is on, a player whose NFL game this week has started is locked: a lineup that benches a locked
+ * starter, starts a locked bench player or leaves a locked starter out is refused (409) and changes nothing. The
+ * check and the write run under the league row lock (same lock as settlement and trades) and the database clock.
  * Caller authorization (team owner / ADMIN) happens in the controller.
- * Throws ResponseStatusException: 400 invalid lineup, 404 no such team, 409 imported league.
+ * Throws ResponseStatusException: 400 invalid lineup, 404 no such team, 409 imported league or a locked player.
  */
 @Service
 public class FantasyLineupService {
@@ -41,6 +44,7 @@ public class FantasyLineupService {
     private final TeamInfoRepository teamInfoRepo;
     private final FantasyLeagueRepository leagueRepo;
     private final SeasonRepository seasonRepo;
+    private final LineupLockService lockService;
     private final ObjectMapper objectMapper;
 
     public FantasyLineupService(
@@ -48,11 +52,13 @@ public class FantasyLineupService {
             TeamInfoRepository teamInfoRepo,
             FantasyLeagueRepository leagueRepo,
             SeasonRepository seasonRepo,
+            LineupLockService lockService,
             ObjectMapper objectMapper) {
         this.rosterRepo = rosterRepo;
         this.teamInfoRepo = teamInfoRepo;
         this.leagueRepo = leagueRepo;
         this.seasonRepo = seasonRepo;
+        this.lockService = lockService;
         this.objectMapper = objectMapper;
     }
 
@@ -79,6 +85,10 @@ public class FantasyLineupService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each player or defense can be listed once");
         }
 
+        // lock order: league row first (it also serializes against settlement moving the week on), then the roster rows
+        SeasonLeague season = seasonRepo.lockLeague(league.leagueId()).orElse(null);
+        boolean inSeason = season != null && "IN_SEASON".equals(season.status()) && season.currentWeek() != null;
+
         // lock first, so the roster can't change between checking the lineup and saving it
         List<RosterPlayerDto> roster = rosterRepo.lockRosterForLineup(teamId);
         Map<UUID, RosterPlayerDto> byPlayer = new HashMap<>();
@@ -102,13 +112,58 @@ public class FantasyLineupService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
 
+        if (inSeason) {
+            requireNoLockedChange(teamId, season, roster, starters);
+        }
+
         rosterRepo.setStarters(teamId, starters.stream().map(RosterPlayerDto::id).toList());
         // in season the current week's lineup is what gets scored: keep it in step with is_starter, same transaction
-        SeasonLeague season = seasonRepo.findLeague(league.leagueId()).orElse(null);
-        if (season != null && "IN_SEASON".equals(season.status()) && season.currentWeek() != null) {
+        if (inSeason) {
             seasonRepo.snapshotLineup(teamId, season.season(), season.currentWeek());
         }
         return rosterRepo.findDetailedByTeamId(teamId);
+    }
+
+    /**
+     * Compares the submitted starters with the persisted lineup for the current week (the whole lineup, so leaving a
+     * locked starter out counts as benching him) and refuses the change if it moves a locked player or defense.
+     */
+    private void requireNoLockedChange(UUID teamId, SeasonLeague season, List<RosterPlayerDto> roster,
+                                       List<RosterPlayerDto> newStarters) {
+        List<SeasonRepository.LineupRow> persisted = seasonRepo.weeklyLineup(teamId, season.season(), season.currentWeek());
+        if (persisted.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This team has no lineup for week " + season.currentWeek() + " yet");
+        }
+        Set<String> before = new HashSet<>();
+        persisted.stream().filter(SeasonRepository.LineupRow::starter).forEach(r -> before.add(key(r.playerId(), r.defId())));
+        Set<String> after = new HashSet<>();
+        newStarters.forEach(r -> after.add(key(r.playerId(), r.defId())));
+
+        Set<String> changed = new HashSet<>(before);
+        changed.addAll(after);
+        Set<String> same = new HashSet<>(before);
+        same.retainAll(after);
+        changed.removeAll(same);
+        if (changed.isEmpty()) {
+            return;
+        }
+
+        List<RosterPlayerDto> moved = roster.stream().filter(r -> changed.contains(key(r.playerId(), r.defId()))).toList();
+        LineupLockService.Locked locked = lockService.lockedAmong(season.season(), season.currentWeek(),
+                moved.stream().map(RosterPlayerDto::playerId).filter(java.util.Objects::nonNull).toList(),
+                moved.stream().map(RosterPlayerDto::defId).filter(java.util.Objects::nonNull).toList());
+        if (!locked.isEmpty()) {
+            String names = moved.stream()
+                    .filter(r -> (r.playerId() != null && locked.hasPlayer(r.playerId())) || (r.defId() != null && locked.hasDef(r.defId())))
+                    .map(RosterPlayerDto::playerName).reduce((a, b) -> a + ", " + b).orElse("a player");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    names + " is locked: their game this week has started, so they can't be moved in or out of the lineup");
+        }
+    }
+
+    private static String key(UUID playerId, UUID defId) {
+        return playerId != null ? "P" + playerId : "D" + defId;
     }
 
     private static RosterPlayerDto requireOnRoster(RosterPlayerDto entry, String what) {

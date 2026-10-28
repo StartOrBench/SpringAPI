@@ -17,5 +17,6 @@ public enum LeagueEventType {
     TRADE_ACCEPTED,
     TRADE_DECLINED,
     TRADE_CANCELLED,
-    TRADE_REVERSED
+    TRADE_REVERSED,
+    TRADE_EXPIRED
 }

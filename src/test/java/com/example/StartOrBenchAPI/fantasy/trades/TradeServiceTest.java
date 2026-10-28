@@ -8,6 +8,9 @@ import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.FantasyLeagueRepository;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.lock.LineupLockService;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonLeague;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.JoinPolicy;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.Visibility;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
@@ -39,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -51,6 +55,9 @@ class TradeServiceTest {
     @Mock private FantasyLeagueRepository leagueRepo;
     @Mock private DraftRepository draftRepo;
     @Mock private LeagueEventRepository eventRepo;
+    @Mock private SeasonRepository seasonRepo;
+    @Mock private LineupLockService lockService;
+    @Mock private TradeExpiryService expiry;
 
     private TradeService service;
 
@@ -71,7 +78,7 @@ class TradeServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TradeService(tradeRepo, teamInfoRepo, leagueRepo, draftRepo, eventRepo);
+        service = new TradeService(tradeRepo, teamInfoRepo, leagueRepo, draftRepo, eventRepo, seasonRepo, lockService, expiry);
     }
 
     // ---- fixtures ----
@@ -116,7 +123,8 @@ class TradeServiceTest {
     }
 
     private void stubVisibleTrade(TradeDto trade, UUID viewer) {
-        when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade));
+        lenient().when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade));
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade));
         when(teamInfoRepo.isLeagueMember(viewer, LEAGUE)).thenReturn(true);
     }
 
@@ -289,14 +297,155 @@ class TradeServiceTest {
                 .satisfies(t -> assertStatus(t, HttpStatus.BAD_REQUEST));
     }
 
+    // ---- season: lock, lineup repair, expiry ----
+
+    private SeasonLeague inSeason(Integer week) {
+        return new SeasonLeague(LEAGUE, "SOB", "IN_SEASON", 2026, 2, 14, 5, week, null);
+    }
+
+    private LineupLockService.Locked locked(UUID... players) {
+        return new LineupLockService.Locked(java.util.Set.of(players), java.util.Set.of());
+    }
+
+    @Test
+    void propose_aLockedAssetInSeason_409AndNothingSaved() {
+        stubProposable();
+        when(seasonRepo.findLeague(LEAGUE)).thenReturn(Optional.of(inSeason(7)));
+        when(lockService.lockedAmong(2026, 7, List.of(A1, B1), List.of())).thenReturn(locked(B1));
+
+        assertThatThrownBy(() -> service.propose(LEAGUE, ALICE, offer(List.of(A1), List.of(B1), null)))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(tradeRepo, never()).insertTrade(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void propose_inSeasonWithNothingLocked_succeeds_andBeforeTheSeasonNothingIsChecked() {
+        stubProposable();
+        when(seasonRepo.findLeague(LEAGUE)).thenReturn(Optional.of(inSeason(7)));
+        when(lockService.lockedAmong(2026, 7, List.of(A1, B1), List.of())).thenReturn(locked());
+        when(tradeRepo.insertTrade(any(), any(), any(), any(), any())).thenReturn(TRADE);
+        when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)));
+
+        service.propose(LEAGUE, ALICE, offer(List.of(A1), List.of(B1), null));
+
+        verify(tradeRepo).insertTrade(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void accept_aLockedAsset_409AndNothingMoves() {
+        stubAcceptable(trade(TradeStatus.PENDING), 2);
+        when(seasonRepo.lockLeague(LEAGUE)).thenReturn(Optional.of(inSeason(7)));
+        when(lockService.lockedAmong(2026, 7, List.of(A1, B1), List.of())).thenReturn(locked(A1));
+
+        assertThatThrownBy(() -> service.accept(TRADE, BOB, false))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT))
+                .hasMessageContaining("Alpha One");
+        verify(tradeRepo, never()).moveEntries(any(), any());
+        verify(tradeRepo, never()).markResponded(any(), any());
+    }
+
+    @Test
+    void accept_inSeason_rebuildsBothTeamsWeeklyLineups() {
+        stubAcceptable(trade(TradeStatus.PENDING), 2);
+        when(seasonRepo.lockLeague(LEAGUE)).thenReturn(Optional.of(inSeason(7)));
+        when(lockService.lockedAmong(2026, 7, List.of(A1, B1), List.of())).thenReturn(locked());
+
+        service.accept(TRADE, BOB, false);
+
+        verify(tradeRepo).moveEntries(TEAM_B, List.of(1));
+        verify(seasonRepo).snapshotLineup(TEAM_A, 2026, 7);
+        verify(seasonRepo).snapshotLineup(TEAM_B, 2026, 7);
+    }
+
+    @Test
+    void accept_takesTheLeagueLockBeforeTheTradeLock() {
+        stubAcceptable(trade(TradeStatus.PENDING), 2);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(seasonRepo, tradeRepo);
+
+        service.accept(TRADE, BOB, false);
+
+        order.verify(seasonRepo).lockLeague(LEAGUE);
+        order.verify(tradeRepo).lockById(TRADE);
+        order.verify(tradeRepo).lockRosterEntries(TEAM_A, TEAM_B);
+    }
+
+    @Test
+    void accept_beforeTheSeason_noLineupWorkAndNoLockCheck() {
+        stubAcceptable(trade(TradeStatus.PENDING), 2);
+        when(seasonRepo.lockLeague(LEAGUE)).thenReturn(Optional.of(
+                new SeasonLeague(LEAGUE, "SOB", "DRAFT_COMPLETE", 2026, 2, null, null, null, null)));
+
+        service.accept(TRADE, BOB, false);
+
+        verify(seasonRepo, never()).snapshotLineup(any(), anyInt(), anyInt());
+        org.mockito.Mockito.verifyNoInteractions(lockService);
+    }
+
+    @Test
+    void accept_aStaleTrade_isExpiredAndRejected_withoutTakingLocks() {
+        stubVisibleTrade(trade(TradeStatus.PENDING), BOB);
+        when(expiry.expireIfStale(TRADE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.accept(TRADE, BOB, false))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT))
+                .hasMessageContaining("expired");
+
+        verify(seasonRepo, never()).lockLeague(any());
+        verify(tradeRepo, never()).moveEntries(any(), any());
+    }
+
+    @Test
+    void declineAndCancel_aStaleTrade_409() {
+        stubVisibleTrade(trade(TradeStatus.PENDING), BOB);
+        when(teamInfoRepo.isLeagueMember(ALICE, LEAGUE)).thenReturn(true);
+        when(expiry.expireIfStale(TRADE)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.decline(TRADE, BOB, false)).satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        assertThatThrownBy(() -> service.cancel(TRADE, ALICE, false)).satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void get_aPendingTradeThatExpiredNow_returnsTheExpiredTrade() {
+        stubVisibleTrade(trade(TradeStatus.PENDING), ALICE);
+        when(expiry.expireIfStale(TRADE)).thenReturn(true);
+        TradeDto expired = trade(TradeStatus.EXPIRED);
+        when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)), Optional.of(expired));
+
+        assertThat(service.get(TRADE, ALICE, false).status()).isEqualTo(TradeStatus.EXPIRED);
+    }
+
+    @Test
+    void list_expiresStaleTradesBeforeReading_andAcceptsTheExpiredFilter() {
+        when(tradeRepo.findByLeague(LEAGUE, TradeStatus.EXPIRED, 0, 25)).thenReturn(List.of());
+
+        service.list(LEAGUE, "expired", 0, 25);
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(expiry, tradeRepo);
+        order.verify(expiry).expireStale(LEAGUE);
+        order.verify(tradeRepo).findByLeague(LEAGUE, TradeStatus.EXPIRED, 0, 25);
+    }
+
+    @Test
+    void reverse_aLockedAsset_409_andSuccessRebuildsLineups() {
+        stubVisibleTrade(trade(TradeStatus.ACCEPTED), COMMISSIONER);
+        when(leagueRepo.isCommissioner(LEAGUE, COMMISSIONER)).thenReturn(true);
+        when(seasonRepo.lockLeague(LEAGUE)).thenReturn(Optional.of(inSeason(7)));
+        when(lockService.lockedAmong(2026, 7, List.of(A1, B1), List.of())).thenReturn(locked(B1));
+
+        assertThatThrownBy(() -> service.reverse(TRADE, COMMISSIONER, false))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(tradeRepo, never()).markReversed(any(), any());
+    }
+
     // ---- accept ----
 
     private void stubAcceptable(TradeDto trade, int rosterSize) {
         stubVisibleTrade(trade, BOB);
-        stubTeams();
-        when(leagueRepo.findById(LEAGUE)).thenReturn(Optional.of(league("SOB", rosterSize)));
-        when(tradeRepo.lockRosterEntries(TEAM_A, TEAM_B)).thenReturn(rosters());
-        when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade));
+        lenient().when(teamInfoRepo.findById(TEAM_A)).thenReturn(Optional.of(teamA()));
+        lenient().when(teamInfoRepo.findById(TEAM_B)).thenReturn(Optional.of(teamB()));
+        lenient().when(leagueRepo.findById(LEAGUE)).thenReturn(Optional.of(league("SOB", rosterSize)));
+        lenient().when(tradeRepo.lockRosterEntries(TEAM_A, TEAM_B)).thenReturn(rosters());
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade));
     }
 
     @Test
@@ -345,6 +494,7 @@ class TradeServiceTest {
     @Test
     void accept_adminCantAcceptEither_403() {
         when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)));
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)));
         stubTeams();
 
         assertThatThrownBy(() -> service.accept(TRADE, OUTSIDER, true)).satisfies(t -> assertStatus(t, HttpStatus.FORBIDDEN));
@@ -352,7 +502,8 @@ class TradeServiceTest {
 
     @Test
     void accept_outsider_404() {
-        when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)));
+        lenient().when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)));
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.PENDING)));
         when(teamInfoRepo.isLeagueMember(OUTSIDER, LEAGUE)).thenReturn(false);
 
         assertThatThrownBy(() -> service.accept(TRADE, OUTSIDER, false)).satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
@@ -360,7 +511,8 @@ class TradeServiceTest {
 
     @Test
     void accept_unknownTrade_404() {
-        when(tradeRepo.lockById(TRADE)).thenReturn(Optional.empty());
+        lenient().when(tradeRepo.lockById(TRADE)).thenReturn(Optional.empty());
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.accept(TRADE, BOB, false)).satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
     }
@@ -514,6 +666,7 @@ class TradeServiceTest {
     @Test
     void reverse_adminWhoIsNotTheCommissioner_allowed() {
         when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.ACCEPTED)));
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.ACCEPTED)));
         when(tradeRepo.lockRosterEntries(TEAM_A, TEAM_B)).thenReturn(rostersAfterTrade());
         when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.REVERSED)));
 
@@ -533,7 +686,8 @@ class TradeServiceTest {
 
     @Test
     void reverse_outsider_404() {
-        when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.ACCEPTED)));
+        lenient().when(tradeRepo.lockById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.ACCEPTED)));
+        lenient().when(tradeRepo.findById(TRADE)).thenReturn(Optional.of(trade(TradeStatus.ACCEPTED)));
         when(teamInfoRepo.isLeagueMember(OUTSIDER, LEAGUE)).thenReturn(false);
 
         assertThatThrownBy(() -> service.reverse(TRADE, OUTSIDER, false)).satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));

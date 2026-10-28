@@ -42,6 +42,9 @@ service-auth:
   secret: ${STATS_SERVICE_KEY}
   tolerance-ms: 30000  # reject a signed timestamp older/newer than this (blocks replay of a captured request)
 
+trades:
+  pending-ttl-hours: 48  # a pending trade older than this expires the next time it is read or acted on
+
 logging:
   level:
     org.springframework.jdbc.core: INFO

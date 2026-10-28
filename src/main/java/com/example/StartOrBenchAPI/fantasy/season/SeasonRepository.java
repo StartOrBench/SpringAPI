@@ -111,6 +111,16 @@ public class SeasonRepository {
         }, leagueId, season).stream().filter(java.util.Objects::nonNull).findFirst();
     }
 
+    /** One row of a team's lineup for a week: the asset and whether it starts. */
+    public record LineupRow(UUID playerId, UUID defId, boolean starter) {}
+
+    /** The team's lineup rows for the week (empty if none were written). */
+    public List<LineupRow> weeklyLineup(UUID teamId, int season, int week) {
+        return jdbc.query(sqlLoader.load("/fantasy/season/weeklyLineup.sql"), (rs, i) -> new LineupRow(
+                rs.getObject("player_id", UUID.class), rs.getObject("def_id", UUID.class), rs.getBoolean("is_starter")),
+                teamId, season, week);
+    }
+
     public List<MatchupDto> findMatchups(Long leagueId, int season, int week) {
         return jdbc.query(sqlLoader.load("/fantasy/season/findMatchups.sql"), MatchupDto.ROW_MAPPER, leagueId, season, week);
     }

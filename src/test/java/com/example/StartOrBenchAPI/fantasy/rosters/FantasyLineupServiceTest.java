@@ -6,6 +6,7 @@ import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.SetLineupDto;
 import com.example.StartOrBenchAPI.fantasy.season.SeasonLeague;
 import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
+import com.example.StartOrBenchAPI.fantasy.lock.LineupLockService;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RulesetPresets;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.JoinPolicy;
@@ -37,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,6 +49,7 @@ class FantasyLineupServiceTest {
     @Mock private TeamInfoRepository teamInfoRepo;
     @Mock private FantasyLeagueRepository leagueRepo;
     @Mock private SeasonRepository seasonRepo;
+    @Mock private LineupLockService lockService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private FantasyLineupService service;
@@ -69,7 +72,7 @@ class FantasyLineupServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new FantasyLineupService(rosterRepo, teamInfoRepo, leagueRepo, seasonRepo, objectMapper);
+        service = new FantasyLineupService(rosterRepo, teamInfoRepo, leagueRepo, seasonRepo, lockService, objectMapper);
     }
 
     private FantasyLeagueDto league(String provider, JsonNode leagueRules) {
@@ -115,8 +118,94 @@ class FantasyLineupServiceTest {
     }
 
     private void stubSeason(String status, Integer currentWeek) {
-        when(seasonRepo.findLeague(LEAGUE)).thenReturn(Optional.of(
+        when(seasonRepo.lockLeague(LEAGUE)).thenReturn(Optional.of(
                 new SeasonLeague(LEAGUE, "SOB", status, 2026, 10, 14, 5, currentWeek, null)));
+    }
+
+    private static SeasonRepository.LineupRow row(UUID playerId, boolean starter) {
+        return new SeasonRepository.LineupRow(playerId, null, starter);
+    }
+
+    private void stubWeek(int week, SeasonRepository.LineupRow... rows) {
+        when(seasonRepo.weeklyLineup(TEAM, 2026, week)).thenReturn(List.of(rows));
+    }
+
+    private static LineupLockService.Locked none() {
+        return new LineupLockService.Locked(java.util.Set.of(), java.util.Set.of());
+    }
+
+    private static LineupLockService.Locked lockedPlayers(UUID... ids) {
+        return new LineupLockService.Locked(java.util.Set.of(ids), java.util.Set.of());
+    }
+
+    @Test
+    void setLineup_benchingALockedStarter_409AndNothingChanges() {
+        stubTeam("SOB", rules(RosterPreset.STANDARD));
+        stubSeason("IN_SEASON", 7);
+        when(rosterRepo.lockRosterForLineup(TEAM)).thenReturn(List.of(player(11, QB1, "QB"), player(12, RB1, "RB")));
+        stubWeek(7, row(QB1, true), row(RB1, false));
+        when(lockService.lockedAmong(2026, 7, List.of(QB1), List.of())).thenReturn(lockedPlayers(QB1));
+
+        // an empty submission leaves the locked QB out: that is benching him
+        assertThatThrownBy(() -> service.setLineup(TEAM, new SetLineupDto(List.of(), List.of())))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+
+        verify(rosterRepo, never()).setStarters(any(), any());
+        verify(seasonRepo, never()).snapshotLineup(any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void setLineup_startingALockedBenchPlayer_409() {
+        stubTeam("SOB", rules(RosterPreset.STANDARD));
+        stubSeason("IN_SEASON", 7);
+        when(rosterRepo.lockRosterForLineup(TEAM)).thenReturn(List.of(player(11, QB1, "QB"), player(12, RB1, "RB")));
+        stubWeek(7, row(QB1, true), row(RB1, false));
+        when(lockService.lockedAmong(2026, 7, List.of(RB1), List.of())).thenReturn(lockedPlayers(RB1));
+
+        assertThatThrownBy(() -> service.setLineup(TEAM, new SetLineupDto(List.of(QB1, RB1), List.of())))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+
+        verify(rosterRepo, never()).setStarters(any(), any());
+    }
+
+    @Test
+    void setLineup_changesAmongUnlockedPlayers_succeed_andLockedUnchangedStartersAreFine() {
+        stubTeam("SOB", rules(RosterPreset.STANDARD));
+        stubSeason("IN_SEASON", 7);
+        when(rosterRepo.lockRosterForLineup(TEAM)).thenReturn(List.of(
+                player(11, QB1, "QB"), player(12, RB1, "RB"), player(13, WR1, "WR")));
+        // QB (locked, already starting) stays; RB comes out, WR goes in: only RB and WR are checked
+        stubWeek(7, row(QB1, true), row(RB1, true), row(WR1, false));
+        when(lockService.lockedAmong(any(Integer.class), any(Integer.class), any(), any())).thenReturn(none());
+
+        service.setLineup(TEAM, new SetLineupDto(List.of(QB1, WR1), List.of()));
+
+        verify(lockService).lockedAmong(org.mockito.ArgumentMatchers.eq(2026), org.mockito.ArgumentMatchers.eq(7),
+                org.mockito.ArgumentMatchers.argThat(ids -> ids.size() == 2 && ids.contains(RB1) && ids.contains(WR1)),
+                org.mockito.ArgumentMatchers.eq(List.of()));
+        verify(rosterRepo).setStarters(TEAM, List.of(11, 13));
+    }
+
+    @Test
+    void setLineup_noWeeklyLineupForTheCurrentWeek_409() {
+        stubTeam("SOB", rules(RosterPreset.STANDARD));
+        stubSeason("IN_SEASON", 7);
+        when(rosterRepo.lockRosterForLineup(TEAM)).thenReturn(List.of(player(11, QB1, "QB")));
+        stubWeek(7);
+
+        assertThatThrownBy(() -> service.setLineup(TEAM, new SetLineupDto(List.of(QB1), List.of())))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(rosterRepo, never()).setStarters(any(), any());
+    }
+
+    @Test
+    void setLineup_importedLeague_isNeverLockedOrChecked() {
+        stubTeam("sleeper", rules(RosterPreset.STANDARD));
+
+        assertThatThrownBy(() -> service.setLineup(TEAM, new SetLineupDto(List.of(QB1), List.of())))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verifyNoInteractions(lockService);
+        verify(seasonRepo, never()).lockLeague(any());
     }
 
     @Test
@@ -124,6 +213,8 @@ class FantasyLineupServiceTest {
         stubTeam("SOB", rules(RosterPreset.STANDARD));
         stubSeason("IN_SEASON", 7);
         when(rosterRepo.lockRosterForLineup(TEAM)).thenReturn(List.of(player(11, QB1, "QB")));
+        stubWeek(7, row(QB1, false));
+        when(lockService.lockedAmong(2026, 7, List.of(QB1), List.of())).thenReturn(none());
 
         service.setLineup(TEAM, new SetLineupDto(List.of(QB1), List.of()));
 

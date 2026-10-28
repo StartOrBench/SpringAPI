@@ -6,6 +6,9 @@ import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.FantasyLeagueRepository;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.lock.LineupLockService;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonLeague;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import com.example.StartOrBenchAPI.fantasy.trades.dto.ProposeTradeDto;
@@ -18,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +36,9 @@ import java.util.UUID;
  * Who can do what is decided here (it depends on the trade's teams): only the recipient's owner accepts or
  * declines, only the proposer's owner cancels, only the commissioner or an admin reverses. Anyone outside the
  * league gets a 404 for a trade, so ids can't be probed.
+ * During the season a trade can't include a player or defense whose NFL game this week has started (409), and a
+ * pending trade that is too old or has such an asset expires on its own (see {@link TradeExpiryService}). Lock order
+ * for accept and reverse: league row, then the trade row, then the roster rows.
  * Throws ResponseStatusException: 400 bad request, 403 not allowed for you, 404 not found, 409 not allowed in this state.
  */
 @Service
@@ -41,25 +48,35 @@ public class TradeService {
     private final FantasyLeagueRepository leagueRepo;
     private final DraftRepository draftRepo;
     private final LeagueEventRepository eventRepo;
+    private final SeasonRepository seasonRepo;
+    private final LineupLockService lockService;
+    private final TradeExpiryService expiry;
 
     public TradeService(
             TradeRepository tradeRepo,
             TeamInfoRepository teamInfoRepo,
             FantasyLeagueRepository leagueRepo,
             DraftRepository draftRepo,
-            LeagueEventRepository eventRepo) {
+            LeagueEventRepository eventRepo,
+            SeasonRepository seasonRepo,
+            LineupLockService lockService,
+            TradeExpiryService expiry) {
         this.tradeRepo = tradeRepo;
         this.teamInfoRepo = teamInfoRepo;
         this.leagueRepo = leagueRepo;
         this.draftRepo = draftRepo;
         this.eventRepo = eventRepo;
+        this.seasonRepo = seasonRepo;
+        this.lockService = lockService;
+        this.expiry = expiry;
     }
 
     /**
      * Offers a trade from the caller's team in the league to another team. The assets on each side must be on
      * that side's roster right now (they're checked again when the trade is accepted). 400 for a bad offer
      * (empty, duplicates, assets not on the roster, trading with yourself); 403 if the caller has no team in
-     * the league; 404 no such league or recipient; 409 for an imported league or while the draft is running.
+     * the league; 404 no such league or recipient; 409 for an imported league, while the draft is running, or if an
+     * asset is locked because its NFL game this week has started.
      */
     @Transactional
     public TradeDto propose(Long leagueId, UUID actorId, ProposeTradeDto request) {
@@ -92,6 +109,10 @@ public class TradeService {
         addItems(items, proposer.userTeamId(), give, entries, "your");
         addItems(items, recipient.userTeamId(), receive, entries, "the other team's");
 
+        requireAssetsUnlocked(seasonRepo.findLeague(leagueId).orElse(null),
+                items.stream().map(NewTradeItem::playerId).filter(java.util.Objects::nonNull).toList(),
+                items.stream().map(NewTradeItem::defId).filter(java.util.Objects::nonNull).toList(), null);
+
         UUID tradeId = tradeRepo.insertTrade(leagueId, proposer.userTeamId(), recipient.userTeamId(), actorId,
                 request.message() == null || request.message().isBlank() ? null : request.message().strip());
         tradeRepo.insertItems(tradeId, items);
@@ -104,11 +125,13 @@ public class TradeService {
     /**
      * The recipient's owner accepts: the trade runs now and the players change teams (arriving on the bench).
      * 403 unless you own the receiving team; 404 for outsiders; 409 if the trade isn't pending, the draft is
-     * running, an asset has since left the team that was giving it, or a team would end up over the roster limit.
+     * running, an asset has since left the team that was giving it, an asset is locked by a started game, the trade has
+     * expired, or a team would end up over the roster limit.
      */
     @Transactional
     public TradeDto accept(UUID tradeId, UUID actorId, boolean admin) {
-        TradeDto trade = loadVisible(tradeId, actorId, admin, true);
+        Action action = loadForAction(tradeId, actorId, admin, true, true);
+        TradeDto trade = action.trade();
         TeamInfoDto proposer = team(trade.proposerTeamId());
         TeamInfoDto recipient = team(trade.recipientTeamId());
         if (!actorId.equals(recipient.userId())) {
@@ -116,7 +139,7 @@ public class TradeService {
         }
         requirePending(trade);
         requireNoDraftInProgress(trade.leagueId());
-        requireRostersUnlocked(trade.leagueId());
+        requireTradeUnlocked(action.season(), trade);
 
         FantasyLeagueDto league = leagueRepo.findById(trade.leagueId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "League not found"));
@@ -146,6 +169,7 @@ public class TradeService {
         tradeRepo.moveEntries(trade.recipientTeamId(), fromProposer);
         tradeRepo.moveEntries(trade.proposerTeamId(), fromRecipient);
         tradeRepo.markResponded(tradeId, TradeStatus.ACCEPTED);
+        repairLineups(action.season(), trade);
 
         eventRepo.record(trade.leagueId(), LeagueEventType.TRADE_ACCEPTED, actorId, proposer.userId(), false, payload(trade));
         return load(tradeId);
@@ -154,7 +178,7 @@ public class TradeService {
     /** The recipient's owner turns the trade down. 403 unless you own the receiving team; 404 outsiders; 409 not pending. */
     @Transactional
     public TradeDto decline(UUID tradeId, UUID actorId, boolean admin) {
-        TradeDto trade = loadVisible(tradeId, actorId, admin, true);
+        TradeDto trade = loadForAction(tradeId, actorId, admin, false, true).trade();
         TeamInfoDto proposer = team(trade.proposerTeamId());
         TeamInfoDto recipient = team(trade.recipientTeamId());
         if (!actorId.equals(recipient.userId())) {
@@ -170,7 +194,7 @@ public class TradeService {
     /** The proposer's owner withdraws a pending offer. 403 unless you own the proposing team; 404 outsiders; 409 not pending. */
     @Transactional
     public TradeDto cancel(UUID tradeId, UUID actorId, boolean admin) {
-        TradeDto trade = loadVisible(tradeId, actorId, admin, true);
+        TradeDto trade = loadForAction(tradeId, actorId, admin, false, true).trade();
         TeamInfoDto proposer = team(trade.proposerTeamId());
         TeamInfoDto recipient = team(trade.recipientTeamId());
         if (!actorId.equals(proposer.userId())) {
@@ -187,18 +211,20 @@ public class TradeService {
      * The commissioner (or an admin) undoes an accepted trade: every player goes back to the team that gave
      * them up, onto the bench. Only possible while they're all still where the trade put them; if a later
      * accepted trade moved any of them, that trade has to be undone first (the error names it).
-     * 403 unless commissioner/admin; 404 outsiders; 409 if the trade isn't accepted or can't be undone.
+     * 403 unless commissioner/admin; 404 outsiders; 409 if the trade isn't accepted, can't be undone, or an asset is
+     * locked by a started game.
      */
     @Transactional
     public TradeDto reverse(UUID tradeId, UUID actorId, boolean admin) {
-        TradeDto trade = loadVisible(tradeId, actorId, admin, true);
+        Action action = loadForAction(tradeId, actorId, admin, true, false);
+        TradeDto trade = action.trade();
         if (!admin && !leagueRepo.isCommissioner(trade.leagueId(), actorId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the commissioner can undo a trade");
         }
         if (trade.status() != TradeStatus.ACCEPTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an accepted trade can be undone; this one is " + trade.status());
         }
-        requireRostersUnlocked(trade.leagueId());
+        requireTradeUnlocked(action.season(), trade);
 
         List<RosterEntryRef> entries = tradeRepo.lockRosterEntries(trade.proposerTeamId(), trade.recipientTeamId());
         List<Integer> backToProposer = new ArrayList<>();
@@ -212,6 +238,7 @@ public class TradeService {
         tradeRepo.moveEntries(trade.proposerTeamId(), backToProposer);
         tradeRepo.moveEntries(trade.recipientTeamId(), backToRecipient);
         tradeRepo.markReversed(tradeId, actorId);
+        repairLineups(action.season(), trade);
 
         eventRepo.record(trade.leagueId(), LeagueEventType.TRADE_REVERSED, actorId, null, false, payload(trade));
         return load(tradeId);
@@ -220,12 +247,16 @@ public class TradeService {
     /** One trade, for anyone in its league (or an admin); 404 otherwise. */
     @Transactional(readOnly = true)
     public TradeDto get(UUID tradeId, UUID actorId, boolean admin) {
-        return loadVisible(tradeId, actorId, admin, false);
+        TradeDto trade = loadVisible(tradeId, actorId, admin, false);
+        if (trade.status() == TradeStatus.PENDING && expiry.expireIfStale(tradeId)) {
+            return load(tradeId);
+        }
+        return trade;
     }
 
     /**
      * A page of the league's trades, newest first, optionally filtered by status (PENDING, ACCEPTED, DECLINED,
-     * CANCELLED, REVERSED). 400 for an unknown status or bad paging.
+     * CANCELLED, REVERSED, EXPIRED). 400 for an unknown status or bad paging.
      */
     @Transactional(readOnly = true)
     public List<TradeDto> list(Long leagueId, String status, int page, int size) {
@@ -237,6 +268,7 @@ public class TradeService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown status: " + status);
             }
         }
+        expiry.expireStale(leagueId);
         try {
             return tradeRepo.findByLeague(leagueId, filter, page, size);
         } catch (IllegalArgumentException e) {
@@ -244,18 +276,60 @@ public class TradeService {
         }
     }
 
+    /** The trade, and the league's season state when its row lock was taken (null if not locked). */
+    private record Action(TradeDto trade, SeasonLeague season) {}
+
     /**
-     * Placeholder for the roster-lock rule. Once any NFL game of the current week has started, rosters are
-     * locked and a trade can't be accepted or undone until the week rolls over.
-     * <p>
-     * TODO(lineup lock): the validation check goes here — it should throw ResponseStatusException(409, ...) when
-     * the league's rosters are locked. It needs the "current NFL week" and "has any game started" derived from
-     * nfl_scoreboard (game_state <> 'pre' or game_datetime <= now, ignoring postponed/canceled games), the same
-     * rule the lineup endpoint will use. Deliberately not implemented yet; proposing, declining and cancelling
-     * stay allowed during the lock.
+     * Loads a trade for a state change. Order matters: the visibility check (404) comes first; then a stale trade is
+     * expired in its own transaction (no locks held yet, or the expiry would wait on them); then, if asked, the
+     * league row is locked (the same lock settlement and lineup writes take); and only then the trade row.
      */
-    private void requireRostersUnlocked(Long leagueId) {
-        // intentionally empty until the scoreboard-based roster lock exists
+    private Action loadForAction(UUID tradeId, UUID actorId, boolean admin, boolean lockLeague, boolean checkExpiry) {
+        TradeDto seen = loadVisible(tradeId, actorId, admin, false);
+        if (checkExpiry && seen.status() == TradeStatus.PENDING && expiry.expireIfStale(tradeId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This trade has expired");
+        }
+        SeasonLeague season = lockLeague ? seasonRepo.lockLeague(seen.leagueId()).orElse(null) : null;
+        return new Action(loadVisible(tradeId, actorId, admin, true), season);
+    }
+
+    private static boolean inSeason(SeasonLeague season) {
+        return season != null && "IN_SEASON".equals(season.status()) && season.currentWeek() != null;
+    }
+
+    /** 409 if any item of the trade is locked (its NFL team's game this week has started). */
+    private void requireTradeUnlocked(SeasonLeague season, TradeDto trade) {
+        requireAssetsUnlocked(season,
+                trade.items().stream().map(TradeItemDto::playerId).filter(java.util.Objects::nonNull).toList(),
+                trade.items().stream().map(TradeItemDto::defId).filter(java.util.Objects::nonNull).toList(), trade);
+    }
+
+    private void requireAssetsUnlocked(SeasonLeague season, Collection<UUID> players, Collection<UUID> defs, TradeDto named) {
+        if (!inSeason(season)) {
+            return;
+        }
+        LineupLockService.Locked locked = lockService.lockedAmong(season.season(), season.currentWeek(), players, defs);
+        if (locked.isEmpty()) {
+            return;
+        }
+        String who = named == null ? "a player or defense in this trade" : named.items().stream()
+                .filter(i -> (i.playerId() != null && locked.hasPlayer(i.playerId())) || (i.defId() != null && locked.hasDef(i.defId())))
+                .map(TradeItemDto::name).reduce((a, b) -> a + ", " + b).orElse("a player or defense in this trade");
+        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                who + " is locked: their game this week has started, so they can't be traded until the week rolls over");
+    }
+
+    /**
+     * After a trade moves players, rebuilds both teams' lineup for the current week from their rosters: the traded-away
+     * starters leave the sender's lineup and arrive as bench players on the receiver's (moveEntries benches them).
+     * Same transaction as the move, so the weekly lineup and the roster never disagree.
+     */
+    private void repairLineups(SeasonLeague season, TradeDto trade) {
+        if (!inSeason(season)) {
+            return;
+        }
+        seasonRepo.snapshotLineup(trade.proposerTeamId(), season.season(), season.currentWeek());
+        seasonRepo.snapshotLineup(trade.recipientTeamId(), season.season(), season.currentWeek());
     }
 
     private void requireNoDraftInProgress(Long leagueId) {
