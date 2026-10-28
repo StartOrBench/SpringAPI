@@ -76,6 +76,9 @@ public class SecurityConfig {
                         "/nfl/scoreboard/batch", "/stats/weekly/*/batch", "/stats/season/*/batch",
                         "/stats/weekly/team/*/batch", "/stats/season/team/*/batch",
                         "/stats/weekly/defense/live/batch").hasRole("SERVICE")
+                // Weekly settlement of native leagues, called by the pipeline's settle_week job. It scores and advances
+                // every league, so no user (ADMIN included) may hit it.
+                .requestMatchers(HttpMethod.POST, "/fantasy/leagues/weekly/settle").hasRole("SERVICE")
                 //
                 // Everything else requires at least a valid token (any role)
                 .anyRequest().authenticated()

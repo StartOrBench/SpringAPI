@@ -87,3 +87,32 @@ Response 200:
 | 403 | caller is not the commissioner or an ADMIN |
 | 404 | no such league |
 | 409 | the draft isn't complete, the league is imported, or no NFL week is left to schedule |
+
+### Weekly settlement (pipeline only)
+POST http://localhost:8080/fantasy/leagues/weekly/settle
+
+Called by the pipeline with a SERVICE token (a user or ADMIN token gets 403). Scores and advances every native
+league whose current week is the one given. Request:
+```json
+{ "season": 2026, "week": 5 }
+```
+`week` is 1 to 18; any other field is rejected with 400. Response 200:
+```json
+{
+  "settled": [ { "leagueId": 7, "week": 5, "newCurrentWeek": 6, "leagueStatus": "IN_SEASON" } ],
+  "skipped": [ { "leagueId": 9, "reason": "GAMES_NOT_FINAL" } ]
+}
+```
+After the last scheduled week `leagueStatus` is `REGULAR_SEASON_COMPLETE` and `newCurrentWeek` stays at that week.
+
+| `reason` | Meaning |
+| --- | --- |
+| `GAMES_NOT_FINAL` | an NFL game of the week isn't over (or is postponed/canceled), or no games are loaded. Expected; try again later |
+| `STATS_NOT_FINAL` | a starter's final stats aren't in yet. Expected; try again later |
+| `ERROR` | unexpected failure for that league (others are unaffected) |
+
+Only leagues waiting on that exact week are listed; none waiting gives 200 with both lists empty. Calling it again for
+a settled week changes nothing. Scoring: players use the stored full-PPR points minus the catch points the league
+doesn't pay; kickers score 3/4/5 for a field goal under 40/40-49/50+ yards, 1 per extra point and -1 per missed field
+goal; defenses use their stored fantasy points.
+
