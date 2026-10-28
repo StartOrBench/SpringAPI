@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.stats.season;
 
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
+import com.example.StartOrBenchAPI.stats.season.dto.SeasonFantasySummaryDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,6 +40,15 @@ public class NflPlayerSeasonStatsController {
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    /**
+     * GET /stats/season/fantasySummaries — every fantasy-position player's and defense's current regular-season
+     * line (avg, total, projected, last week; PPR, kickers computed), the same numbers player search returns.
+     */
+    @GetMapping("/season/fantasySummaries")
+    public List<SeasonFantasySummaryDto> seasonFantasySummaries() {
+        return repo.seasonFantasySummaries();
     }
 
     /** GET /stats/{season}/simplified/{playerId} — returns simplified season stats for a player, or 404 if not found. */

@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosteredAssetDto;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -118,5 +121,28 @@ class FantasyRosterControllerTest {
         mockMvc.perform(get("/fantasy/rosters").param("userId", USER_ID.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getAssetsByLeagueId_returnsEveryRosteredPlayerAndDefense() throws Exception {
+        UUID def = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
+        when(repo.findAssetsByLeagueId(42L)).thenReturn(List.of(
+                new RosteredAssetDto(PLAYER_ID, null),
+                new RosteredAssetDto(null, def)));
+
+        mockMvc.perform(get("/fantasy/rosters").param("leagueId", "42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
+                .andExpect(jsonPath("$[1].defId").value(def.toString()));
+    }
+
+    @Test
+    void getByUserIdAndLeagueId_stillWinsWhenBothParamsAreSent() throws Exception {
+        when(repo.findByUserIdAndLeagueId(USER_ID, 42L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/fantasy/rosters").param("userId", USER_ID.toString()).param("leagueId", "42"))
+                .andExpect(status().isOk());
+        verify(repo).findByUserIdAndLeagueId(USER_ID, 42L);
+        verify(repo, never()).findAssetsByLeagueId(42L);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosteredAssetDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -110,5 +111,15 @@ public class FantasyRosterController {
             @RequestParam UUID userId,
             @RequestParam Long leagueId) {
         return repo.findByUserIdAndLeagueId(userId, leagueId);
+    }
+
+    /**
+     * GET /fantasy/rosters?leagueId={leagueId} — every player and defense rostered by any team in the league;
+     * anyone else is a free agent. Any member of that league can view it. With userId too, the mapping above wins.
+     */
+    @PreAuthorize("hasRole('ADMIN') or @teamInfoRepository.isLeagueMember(T(java.util.UUID).fromString(principal), #leagueId)")
+    @GetMapping(params = "leagueId")
+    public List<RosteredAssetDto> getAssetsByLeagueId(@RequestParam Long leagueId) {
+        return repo.findAssetsByLeagueId(leagueId);
     }
 }

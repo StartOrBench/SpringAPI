@@ -2,6 +2,7 @@ package com.example.StartOrBenchAPI.fantasy.rosters;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.FantasyRosterDto;
+import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosteredAssetDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterUpdateDto;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -50,6 +51,12 @@ public class FantasyRosterRepository {
     public List<FantasyRosterDto> findByUserId(UUID userId) {
         String sql = sqlLoader.load("/fantasy/rosters/findByUserId.sql");
         return jdbc.query(sql, FantasyRosterDto.ROW_MAPPER, userId);
+    }
+
+    /** Every player and defense rostered by any team in the league; anyone else is a free agent. */
+    public List<RosteredAssetDto> findAssetsByLeagueId(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/rosters/findAssetsByLeagueId.sql");
+        return jdbc.query(sql, RosteredAssetDto.ROW_MAPPER, leagueId);
     }
 
     /** Returns all roster entries (with player/defense names) for the given user's team in the given league. */

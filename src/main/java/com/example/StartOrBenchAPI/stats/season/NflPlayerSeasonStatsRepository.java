@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.stats.season;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
+import com.example.StartOrBenchAPI.stats.season.dto.SeasonFantasySummaryDto;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -33,6 +34,11 @@ public class NflPlayerSeasonStatsRepository {
         String sql = sqlLoader.load("/upserts/nfl_player_seasonal_stats.sql");
         SqlParameterSource[] batch = rows.stream().map(SimplePropertySqlParameterSource::new).toArray(SqlParameterSource[]::new);
         return Arrays.stream(namedJdbc.batchUpdate(sql, batch)).sum();
+    }
+
+    /** Every fantasy-position player's and defense's current regular-season fantasy line. */
+    public List<SeasonFantasySummaryDto> seasonFantasySummaries() {
+        return jdbc.query(sqlLoader.load("/stats/season/seasonFantasySummaries.sql"), SeasonFantasySummaryDto.ROW_MAPPER);
     }
 
     /** Returns simplified season stats for a player in the given season, or empty if not found. */

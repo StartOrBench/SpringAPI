@@ -4,6 +4,7 @@ import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSimplifiedStatsDto;
+import com.example.StartOrBenchAPI.stats.season.dto.SeasonFantasySummaryDto;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -128,5 +129,27 @@ class NflPlayerSeasonStatsControllerTest {
 
         mockMvc.perform(post("/stats/season/final/batch").contentType(MediaType.APPLICATION_JSON).content("[" + ROW + "]"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void seasonFantasySummaries_returnsPlayerAndDefenseRows() throws Exception {
+        UUID player = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+        UUID def = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
+        when(repo.seasonFantasySummaries()).thenReturn(List.of(
+                new SeasonFantasySummaryDto(player, null, new BigDecimal("38.24"), new BigDecimal("76.48"),
+                        new BigDecimal("30.1"), new BigDecimal("40.82")),
+                new SeasonFantasySummaryDto(null, def, new BigDecimal("12.5"), new BigDecimal("25.0"), null, null)));
+
+        mockMvc.perform(get("/stats/season/fantasySummaries"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].playerId").value(player.toString()))
+                .andExpect(jsonPath("$[0].defId").value(nullValue()))
+                .andExpect(jsonPath("$[0].avgFantasyPoints").value(38.24))
+                .andExpect(jsonPath("$[0].totalFantasyPoints").value(76.48))
+                .andExpect(jsonPath("$[0].projectedPoints").value(30.1))
+                .andExpect(jsonPath("$[0].previousWeekPoints").value(40.82))
+                .andExpect(jsonPath("$[1].playerId").value(nullValue()))
+                .andExpect(jsonPath("$[1].defId").value(def.toString()))
+                .andExpect(jsonPath("$[1].projectedPoints").value(nullValue()));
     }
 }
