@@ -13,7 +13,8 @@ public record FantasyRosterDto(
         boolean isStarter,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
-        String teamAbbr
+        String teamAbbr,
+        String logoUrl
 ) {
     public static final RowMapper<FantasyRosterDto> ROW_MAPPER = (rs, rowNum) ->
             new FantasyRosterDto(
@@ -24,6 +25,7 @@ public record FantasyRosterDto(
                     rs.getBoolean("is_starter"),
                     rs.getObject("created_at", OffsetDateTime.class),
                     rs.getObject("updated_at", OffsetDateTime.class),
-                    rs.getString("team_abbr")
+                    rs.getString("team_abbr"),
+                    rs.getString("logo_url")
             );
 }

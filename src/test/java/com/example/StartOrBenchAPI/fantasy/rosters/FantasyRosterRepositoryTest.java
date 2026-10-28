@@ -46,7 +46,7 @@ class FantasyRosterRepositoryTest {
     }
 
     private FantasyRosterDto sampleEntry() {
-        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW, "KC");
+        return new FantasyRosterDto(1, ROSTER_ID, PLAYER_ID, null, false, NOW, NOW, "KC", null);
     }
 
     @Test

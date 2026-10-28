@@ -149,7 +149,7 @@ class NflPlayerWeeklyStatsControllerTest {
 
     private NflWeeklyStatsSimplifiedDto simple() {
         return new NflWeeklyStatsSimplifiedDto(PLAYER_ID, "Pat Mahomes", "QB", "Kansas City Chiefs",
-                new BigDecimal("31.2"), new BigDecimal("20.5"), new BigDecimal("102.5"), new BigDecimal("18.0"));
+                new BigDecimal("31.2"), new BigDecimal("20.5"), new BigDecimal("102.5"), new BigDecimal("18.0"), null);
     }
 
     @Test

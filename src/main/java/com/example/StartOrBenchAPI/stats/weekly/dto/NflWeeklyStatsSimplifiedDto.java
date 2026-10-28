@@ -13,7 +13,8 @@ public record NflWeeklyStatsSimplifiedDto(
         BigDecimal fantasyPoints,
         BigDecimal avgFantasyPoints,
         BigDecimal totalFantasyPoints,
-        BigDecimal prevWeekPoints
+        BigDecimal prevWeekPoints,
+        String headshotUrl
 ) {
     public static final RowMapper<NflWeeklyStatsSimplifiedDto> ROW_MAPPER = (rs, rowNum) ->
             new NflWeeklyStatsSimplifiedDto(
@@ -24,6 +25,7 @@ public record NflWeeklyStatsSimplifiedDto(
                     rs.getBigDecimal("fantasy_points"),
                     rs.getBigDecimal("avg_fantasy_points"),
                     rs.getBigDecimal("total_fantasy_points"),
-                    rs.getBigDecimal("prev_week_fantasy_points")
+                    rs.getBigDecimal("prev_week_fantasy_points"),
+                    rs.getString("headshot_url")
             );
 }
