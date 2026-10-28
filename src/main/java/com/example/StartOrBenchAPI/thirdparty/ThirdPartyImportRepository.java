@@ -80,7 +80,8 @@ public class ThirdPartyImportRepository {
     }
 
     /**
-     * Imports one league top-down in one transaction: seed the league (first time only), relink the user,
+     * Imports one league top-down in one transaction: seed the league (first time only, apart from filling in a
+     * missing slot layout), relink the user,
      * upsert every team's standings, and replace every team's roster. The team owned by providerUserId is
      * linked to userId. Players missing from resolvedPlayers are dropped.
      *
