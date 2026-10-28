@@ -10,14 +10,19 @@ import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.FantasyLeagueRepository;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.season.DraftCompletedEvent;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.JoinPolicy;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.Visibility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +52,8 @@ class DraftServiceTest {
     @Mock private DraftRepository draftRepo;
     @Mock private FantasyLeagueRepository leagueRepo;
     @Mock private LeagueEventRepository eventRepo;
+    @Mock private SeasonRepository seasonRepo;
+    @Mock private ApplicationEventPublisher events;
 
     private DraftService service;
 
@@ -63,7 +71,7 @@ class DraftServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DraftService(draftRepo, leagueRepo, eventRepo);
+        service = new DraftService(draftRepo, leagueRepo, eventRepo, seasonRepo, events);
     }
 
     private FantasyLeagueDto league(String provider, int numTeams, int rosterSize) {
@@ -281,6 +289,7 @@ class DraftServiceTest {
         assertThat(picks.getValue().stream().map(PickSlot::teamId).toList())
                 .containsExactly(TEAM_B, TEAM_A, TEAM_A, TEAM_B, TEAM_B, TEAM_A);
         verify(draftRepo).markStarted(DRAFT, 3);
+        verify(seasonRepo).setStatus(LEAGUE, "DRAFTING");
         verify(eventRepo).record(eq(LEAGUE), eq(LeagueEventType.DRAFT_STARTED), eq(COMMISSIONER), eq(null),
                 eq(false), any());
     }
@@ -293,6 +302,22 @@ class DraftServiceTest {
         service.startDraft(LEAGUE, COMMISSIONER);
 
         verify(draftRepo).markStarted(DRAFT, 16);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 3, 5, 11})
+    void startDraft_oddOrTooSmallTeamCount_409AndNothingChanges(int numTeams) {
+        when(draftRepo.lockByLeague(LEAGUE)).thenReturn(Optional.of(draft(DraftStatus.NOT_STARTED, DraftType.SNAKE, 15)));
+        when(leagueRepo.findById(LEAGUE)).thenReturn(Optional.of(league("SOB", numTeams, 15)));
+        when(draftRepo.findTeamIds(LEAGUE)).thenReturn(java.util.Collections.nCopies(numTeams, TEAM_A));
+
+        assertThatThrownBy(() -> service.startDraft(LEAGUE, COMMISSIONER))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+
+        verify(draftRepo, never()).insertPicks(any(), any());
+        verify(draftRepo, never()).markStarted(any(), anyInt());
+        verify(seasonRepo, never()).setStatus(any(), any());
+        verify(eventRepo, never()).record(any(), any(), any(), any(), anyBoolean(), any());
     }
 
     @Test
@@ -502,6 +527,8 @@ class DraftServiceTest {
 
         verify(draftRepo).markCompleted(DRAFT);
         verify(eventRepo).record(eq(LEAGUE), eq(LeagueEventType.DRAFT_COMPLETED), eq(BOB), eq(null), eq(false), any());
+        verify(seasonRepo).setStatus(LEAGUE, "DRAFT_COMPLETE");
+        verify(events).publishEvent(new DraftCompletedEvent(LEAGUE));
     }
 
     @Test
@@ -512,6 +539,8 @@ class DraftServiceTest {
         service.makePick(LEAGUE, BOB, false, new MakePickDto(PLAYER, null));
 
         verify(eventRepo, never()).record(any(), any(), any(), any(), anyBoolean(), any());
+        verify(seasonRepo, never()).setStatus(any(), any());
+        verify(events, never()).publishEvent(any(Object.class));
     }
 
     // ---- state / available ----

@@ -11,6 +11,9 @@ import com.example.StartOrBenchAPI.fantasy.events.LeagueEventRepository;
 import com.example.StartOrBenchAPI.fantasy.events.LeagueEventType;
 import com.example.StartOrBenchAPI.fantasy.leagues.FantasyLeagueRepository;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.season.DraftCompletedEvent;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,11 +43,16 @@ public class DraftService {
     private final DraftRepository draftRepo;
     private final FantasyLeagueRepository leagueRepo;
     private final LeagueEventRepository eventRepo;
+    private final SeasonRepository seasonRepo;
+    private final ApplicationEventPublisher events;
 
-    public DraftService(DraftRepository draftRepo, FantasyLeagueRepository leagueRepo, LeagueEventRepository eventRepo) {
+    public DraftService(DraftRepository draftRepo, FantasyLeagueRepository leagueRepo, LeagueEventRepository eventRepo,
+                        SeasonRepository seasonRepo, ApplicationEventPublisher events) {
         this.draftRepo = draftRepo;
         this.leagueRepo = leagueRepo;
         this.eventRepo = eventRepo;
+        this.seasonRepo = seasonRepo;
+        this.events = events;
     }
 
     /**
@@ -112,8 +120,8 @@ public class DraftService {
 
     /**
      * Starts the draft: creates every pick from the order (snake or linear) and puts the first team on the
-     * clock. 404 no draft; 409 if already started, the league isn't full, or the saved order doesn't cover
-     * the league's teams (set or re-set it).
+     * clock. 404 no draft; 409 if already started, the league isn't full or has an odd team count, or the saved order
+     * doesn't cover the league's teams (set or re-set it).
      */
     @Transactional
     public DraftDto startDraft(Long leagueId, UUID actorId) {
@@ -127,6 +135,12 @@ public class DraftService {
                     "The league needs all " + league.numTeams() + " teams before drafting (has " + teams.size() + ")");
         }
 
+        // a season is a round robin: every team needs an opponent each week
+        if (league.numTeams() < 2 || league.numTeams() % 2 != 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A league needs an even number of teams, at least 2, to play a season (has " + league.numTeams() + ")");
+        }
+
         List<UUID> order = draftRepo.findOrder(draft.draftId()).stream().map(DraftOrderEntryDto::teamId).toList();
         if (order.size() != teams.size() || !new HashSet<>(order).equals(new HashSet<>(teams))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -137,6 +151,7 @@ public class DraftService {
         int rounds = league.rosterSize();
         draftRepo.insertPicks(draft.draftId(), buildPicks(draft.draftType(), order, rounds));
         draftRepo.markStarted(draft.draftId(), rounds);
+        seasonRepo.setStatus(leagueId, "DRAFTING");
         eventRepo.record(leagueId, LeagueEventType.DRAFT_STARTED, actorId, null, false,
                 Map.of("draftType", draft.draftType().name(), "rounds", rounds, "teams", teams.size()));
 
@@ -194,6 +209,9 @@ public class DraftService {
             draftRepo.markCompleted(draft.draftId());
             eventRepo.record(leagueId, LeagueEventType.DRAFT_COMPLETED, actorId, null, false,
                     Map.of("draftType", draft.draftType().name(), "rounds", draft.rounds()));
+            seasonRepo.setStatus(leagueId, "DRAFT_COMPLETE");
+            // the schedule is generated after this transaction commits, so a failure there can't undo the pick
+            events.publishEvent(new DraftCompletedEvent(leagueId));
         }
 
         return draftRepo.findPicks(draft.draftId(), onTheClock.pickNo() - 1).stream().findFirst()

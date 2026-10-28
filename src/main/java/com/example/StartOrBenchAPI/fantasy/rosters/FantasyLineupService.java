@@ -5,6 +5,8 @@ import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosterPlayerDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.SetLineupDto;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonLeague;
+import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -25,7 +27,7 @@ import java.util.UUID;
 
 /**
  * Sets which players a native-league team starts. The owner picks the full set of starters; the service checks
- * they're all on the team's roster and fit the league's lineup slots, then saves it as is_starter on the roster.
+ * they're all on the team's roster and fit the league's lineup slots, then saves it as is_starter on the roster (and, once the season is on, as the current week's lineup).
  * There is no game-time lock yet: a lineup can be changed at any time.
  * Caller authorization (team owner / ADMIN) happens in the controller.
  * Throws ResponseStatusException: 400 invalid lineup, 404 no such team, 409 imported league.
@@ -38,16 +40,19 @@ public class FantasyLineupService {
     private final FantasyRosterRepository rosterRepo;
     private final TeamInfoRepository teamInfoRepo;
     private final FantasyLeagueRepository leagueRepo;
+    private final SeasonRepository seasonRepo;
     private final ObjectMapper objectMapper;
 
     public FantasyLineupService(
             FantasyRosterRepository rosterRepo,
             TeamInfoRepository teamInfoRepo,
             FantasyLeagueRepository leagueRepo,
+            SeasonRepository seasonRepo,
             ObjectMapper objectMapper) {
         this.rosterRepo = rosterRepo;
         this.teamInfoRepo = teamInfoRepo;
         this.leagueRepo = leagueRepo;
+        this.seasonRepo = seasonRepo;
         this.objectMapper = objectMapper;
     }
 
@@ -98,6 +103,11 @@ public class FantasyLineupService {
         }
 
         rosterRepo.setStarters(teamId, starters.stream().map(RosterPlayerDto::id).toList());
+        // in season the current week's lineup is what gets scored: keep it in step with is_starter, same transaction
+        SeasonLeague season = seasonRepo.findLeague(league.leagueId()).orElse(null);
+        if (season != null && "IN_SEASON".equals(season.status()) && season.currentWeek() != null) {
+            seasonRepo.snapshotLineup(teamId, season.season(), season.currentWeek());
+        }
         return rosterRepo.findDetailedByTeamId(teamId);
     }
 
