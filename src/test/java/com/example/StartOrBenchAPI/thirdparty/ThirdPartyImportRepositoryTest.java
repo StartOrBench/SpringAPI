@@ -1,10 +1,12 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ResolvedPlayerId;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,7 +65,7 @@ class ThirdPartyImportRepositoryTest {
     void setUp() {
         // the "sql" handed to the templates is its path, so each statement can be told apart
         when(sqlLoader.load(anyString())).thenAnswer(inv -> inv.getArgument(0));
-        repo = new ThirdPartyImportRepository(jdbc, namedJdbc, sqlLoader);
+        repo = new ThirdPartyImportRepository(jdbc, namedJdbc, sqlLoader, new ObjectMapper());
     }
 
     // --- resolvePlayers ---
@@ -122,7 +124,7 @@ class ThirdPartyImportRepositoryTest {
 
     private static ImportedLeagueDto league() {
         return new ImportedLeagueDto(1319076337654202368L, "Doja cat so sexy", 2026, 24, 10, 3,
-                1319076337662570496L, "{}", List.of(
+                1319076337662570496L, new RosterConfig(1, 2, 2, 1, 2, 0, 1, 1, 24, 14), List.of(
                 new ImportedTeamDto(3, "996141837163364352", "RB University", "zang173", 4, 2,
                         new BigDecimal("411"), List.of(
                         new ImportedRosterPlayerDto("4046", true),
@@ -176,8 +178,14 @@ class ThirdPartyImportRepositoryTest {
         assertThat(p.getValue("rosterSize")).isEqualTo(24);
         assertThat(p.getValue("numTeams")).isEqualTo(10);
         assertThat(p.getValue("currentWeek")).isEqualTo(3);
-        assertThat(p.getValue("leagueRules")).isEqualTo("{}");
+        assertThat(p.getValue("leagueRules")).isEqualTo("{\"schemaVersion\":1,\"roster\":{\"qb\":1,\"rb\":2,\"wr\":2,"
+                + "\"te\":1,\"flex\":2,\"superflex\":0,\"k\":1,\"def\":1,\"maxRosterSize\":24,\"benchSize\":14}}");
         assertThat(p.getValue("draftId")).isEqualTo(1319076337662570496L);
+    }
+
+    @Test
+    void leagueRulesJson_isEmptyObjectWithoutASlotLayout() {
+        assertThat(repo.leagueRulesJson(null)).isEqualTo("{}");
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
+import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
@@ -124,9 +125,10 @@ public class EspnClient implements FantasyProviderClient {
         }
 
         Settings settings = league.settings();
-        int rosterSize = settings == null || settings.rosterSettings() == null || settings.rosterSettings().lineupSlotCounts() == null
-                ? 0
-                : settings.rosterSettings().lineupSlotCounts().values().stream().mapToInt(Integer::intValue).sum();
+        Map<String, Integer> slotCounts = settings == null || settings.rosterSettings() == null
+                ? null
+                : settings.rosterSettings().lineupSlotCounts();
+        int rosterSize = slotCounts == null ? 0 : slotCounts.values().stream().mapToInt(Integer::intValue).sum();
 
         return new ImportedLeagueDto(
                 leagueId,
@@ -136,8 +138,32 @@ public class EspnClient implements FantasyProviderClient {
                 rawTeams.size(),
                 league.status() == null ? null : league.status().currentMatchupPeriod(),
                 0L,
-                "{}",
+                slotCounts == null ? null : rosterConfig(slotCounts, rosterSize),
                 teams);
+    }
+
+    /**
+     * Counts lineupSlotCounts (keyed by ESPN slot id, espn_api's POSITION_MAP) into our slot shape. RB/WR, WR/TE
+     * and RB/WR/TE count as flex, OP as superflex, IR as bench; IDP, punter and head coach slots are dropped.
+     */
+    private static RosterConfig rosterConfig(Map<String, Integer> slotCounts, int rosterSize) {
+        int qb = 0, rb = 0, wr = 0, te = 0, flex = 0, superflex = 0, k = 0, def = 0, bench = 0;
+        for (Map.Entry<String, Integer> slot : slotCounts.entrySet()) {
+            int count = slot.getValue() == null ? 0 : slot.getValue();
+            switch (slot.getKey()) {
+                case "0", "1" -> qb += count;          // QB, TQB
+                case "2" -> rb += count;
+                case "4" -> wr += count;
+                case "6" -> te += count;
+                case "3", "5", "23" -> flex += count;  // RB/WR, WR/TE, RB/WR/TE
+                case "7" -> superflex += count;        // OP
+                case "16" -> def += count;             // D/ST
+                case "17" -> k += count;
+                case "20", "21" -> bench += count;     // BE, IR
+                default -> { }
+            }
+        }
+        return new RosterConfig(qb, rb, wr, te, flex, superflex, k, def, rosterSize, bench);
     }
 
     private static ImportedTeamDto toTeam(Team team, Map<String, String> displayNames) {

@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
+import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
@@ -103,8 +104,31 @@ class SleeperClientTest {
         assertThat(doja.rosterSize()).isEqualTo(24);
         assertThat(doja.numTeams()).isEqualTo(10);
         assertThat(doja.draftId()).isEqualTo(1319076337662570496L);
-        assertThat(doja.leagueRulesJson()).isEqualTo("{}");
         assertThat(doja.teams()).hasSize(10);
+    }
+
+    @Test
+    void fetchAccount_countsRosterPositionsIntoSlots() throws IOException {
+        ImportedAccountDto account = fetchBothLeagues();
+
+        // QB RB RB WR WR TE FLEX FLEX K DEF + 10 BN; bench also takes 1 reserve (IR) and 3 taxi slots
+        assertThat(league(account, DOJA).roster()).isEqualTo(new RosterConfig(1, 2, 2, 1, 2, 0, 1, 1, 24, 14));
+        // three FLEX and a SUPER_FLEX, no K or DEF; 12 BN + 2 reserve + 3 taxi
+        assertThat(league(account, DYNASTY).roster()).isEqualTo(new RosterConfig(1, 2, 2, 1, 3, 1, 0, 0, 27, 17));
+    }
+
+    @Test
+    void fetchAccount_countsFlexVariantsAsFlex_andDropsIdpSlots() {
+        respond(BASE + "/user/zang173", "{\"user_id\":\"" + USER_ID + "\"}");
+        respond(BASE + "/user/" + USER_ID + "/leagues/nfl/2026", """
+                [{"league_id":"42","name":"IDP","season":"2026","total_rosters":2,"draft_id":"7",
+                  "roster_positions":["QB","WRRB_FLEX","REC_FLEX","DL","LB","DB","IDP_FLEX","BN"]}]""");
+        respond(BASE + "/league/42/rosters", "[]");
+        respond(BASE + "/league/42/users", "[]");
+
+        ImportedLeagueDto idp = client.fetchAccount(request("zang173"), 2026).leagues().getFirst();
+
+        assertThat(idp.roster()).isEqualTo(new RosterConfig(1, 0, 0, 0, 2, 0, 0, 0, 8, 1));
     }
 
     @Test
@@ -159,6 +183,7 @@ class SleeperClientTest {
 
         assertThat(edge.currentWeek()).isEqualTo(5);
         assertThat(edge.rosterSize()).isEqualTo(3);
+        assertThat(edge.roster()).isEqualTo(new RosterConfig(1, 1, 0, 0, 0, 0, 0, 0, 3, 1));
         assertThat(edge.teams()).extracting(ImportedTeamDto::providerTeamId).containsExactly(1, 3);
         assertThat(team(edge, 1).roster()).containsExactly(
                 new ImportedRosterPlayerDto("4046", true),

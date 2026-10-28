@@ -70,7 +70,7 @@ class ThirdPartyImportServiceTest {
     private static ImportedLeagueDto league(long externalId, String... playerIds) {
         List<ImportedRosterPlayerDto> roster = java.util.Arrays.stream(playerIds)
                 .map(id -> new ImportedRosterPlayerDto(id, true)).toList();
-        return new ImportedLeagueDto(externalId, "League " + externalId, SEASON, 15, 1, 1, 0L, "{}",
+        return new ImportedLeagueDto(externalId, "League " + externalId, SEASON, 15, 1, 1, 0L, null,
                 List.of(new ImportedTeamDto(1, "me", "Mine", "me", 0, 0, BigDecimal.ZERO, roster)));
     }
 

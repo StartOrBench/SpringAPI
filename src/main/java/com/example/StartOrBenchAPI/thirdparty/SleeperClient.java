@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
+import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
@@ -103,7 +104,7 @@ public class SleeperClient implements FantasyProviderClient {
                 league.totalRosters(),
                 league.settings() == null || league.settings().leg() == null ? 1 : league.settings().leg(),
                 league.draftId() == null ? null : Long.parseLong(league.draftId()),
-                "{}",
+                rosterConfig(league),
                 teams);
     }
 
@@ -142,6 +143,37 @@ public class SleeperClient implements FantasyProviderClient {
         return positions
                 + (settings.reserveSlots() == null ? 0 : settings.reserveSlots())
                 + (settings.taxiSlots() == null ? 0 : settings.taxiSlots());
+    }
+
+    /**
+     * Counts roster_positions into our slot shape. Every RB/WR/TE flex variant counts as flex; IR and taxi
+     * count as bench; IDP slots (DL, LB, DB, IDP_FLEX) are dropped. Null when Sleeper sent no positions.
+     */
+    private static RosterConfig rosterConfig(SleeperLeague league) {
+        if (league.rosterPositions() == null) {
+            return null;
+        }
+        int qb = 0, rb = 0, wr = 0, te = 0, flex = 0, superflex = 0, k = 0, def = 0, bench = 0;
+        for (String position : league.rosterPositions()) {
+            switch (position) {
+                case "QB" -> qb++;
+                case "RB" -> rb++;
+                case "WR" -> wr++;
+                case "TE" -> te++;
+                case "FLEX", "WRRB_FLEX", "REC_FLEX" -> flex++;
+                case "SUPER_FLEX" -> superflex++;
+                case "K" -> k++;
+                case "DEF" -> def++;
+                case "BN" -> bench++;
+                default -> { }
+            }
+        }
+        LeagueSettings settings = league.settings();
+        if (settings != null) {
+            bench += (settings.reserveSlots() == null ? 0 : settings.reserveSlots())
+                    + (settings.taxiSlots() == null ? 0 : settings.taxiSlots());
+        }
+        return new RosterConfig(qb, rb, wr, te, flex, superflex, k, def, rosterSize(league), bench);
     }
 
     private <T> T get(String path, ParameterizedTypeReference<T> type, Object... uriVariables) {

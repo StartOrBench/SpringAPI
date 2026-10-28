@@ -1,10 +1,13 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
+import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ResolvedPlayerId;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,11 +31,14 @@ public class ThirdPartyImportRepository {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final SqlLoader sqlLoader;
+    private final ObjectMapper objectMapper;
 
-    public ThirdPartyImportRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, SqlLoader sqlLoader) {
+    public ThirdPartyImportRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, SqlLoader sqlLoader,
+                                      ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.sqlLoader = sqlLoader;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -93,7 +100,7 @@ public class ThirdPartyImportRepository {
                 .addValue("rosterSize", league.rosterSize())
                 .addValue("numTeams", league.numTeams())
                 .addValue("currentWeek", league.currentWeek())
-                .addValue("leagueRules", league.leagueRulesJson())
+                .addValue("leagueRules", leagueRulesJson(league.roster()))
                 .addValue("draftId", league.draftId()));
 
         long leagueId = Objects.requireNonNull(namedJdbc.queryForObject(
@@ -140,5 +147,20 @@ public class ThirdPartyImportRepository {
         namedJdbc.batchUpdate(sqlLoader.load("/upserts/fantasy_rosters_clear.sql"), clears.toArray(SqlParameterSource[]::new));
         namedJdbc.batchUpdate(sqlLoader.load("/upserts/fantasy_rosters_insert.sql"), inserts.toArray(SqlParameterSource[]::new));
         return leagueId;
+    }
+
+    /** The roster half of a RulesetV1 (imports carry no scoring we use), or {} when the provider sent no slots. */
+    String leagueRulesJson(RosterConfig roster) {
+        if (roster == null) {
+            return "{}";
+        }
+        Map<String, Object> rules = new LinkedHashMap<>();
+        rules.put("schemaVersion", 1);
+        rules.put("roster", roster);
+        try {
+            return objectMapper.writeValueAsString(rules);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Couldn't serialize roster config", e);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
+import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
@@ -86,7 +87,21 @@ class EspnClientTest {
         assertThat(league.numTeams()).isEqualTo(3);
         assertThat(league.currentWeek()).isEqualTo(4);
         assertThat(league.draftId()).isZero();
-        assertThat(league.leagueRulesJson()).isEqualTo("{}");
+        // QB, 2 RB, 2 WR, TE, FLEX (23), D/ST (16), K; bench is 7 BE + 1 IR
+        assertThat(league.roster()).isEqualTo(new RosterConfig(1, 2, 2, 1, 1, 0, 1, 1, 17, 8));
+    }
+
+    @Test
+    void fetchAccount_countsFlexVariantsAndOp_andDropsIdpSlots() {
+        // RB/WR (3), WR/TE (5), OP (7), DL (11), LB (10), P (18), HC (19), BE (20)
+        server.expect(requestTo(LEAGUE_URL)).andRespond(withSuccess("""
+                {"settings":{"name":"IDP","rosterSettings":{"lineupSlotCounts":
+                  {"0":1,"3":1,"5":1,"7":1,"11":2,"10":1,"18":1,"19":1,"20":5}}},
+                 "members":[],"teams":[]}""", MediaType.APPLICATION_JSON));
+
+        ImportedLeagueDto league = client.fetchAccount(request(123456L, SWID, "s2cookie"), 2026).leagues().getFirst();
+
+        assertThat(league.roster()).isEqualTo(new RosterConfig(1, 0, 0, 0, 2, 1, 0, 0, 14, 5));
     }
 
     @Test
