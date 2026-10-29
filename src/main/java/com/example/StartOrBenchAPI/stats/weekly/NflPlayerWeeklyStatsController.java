@@ -5,7 +5,6 @@ import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
-import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.nflplayers.enums.NflPosition;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -22,8 +21,6 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/stats/weekly")
 public class NflPlayerWeeklyStatsController {
-    private static final int MAX_RECENT_WEEKS = 8;
-
     private final NflPlayerWeeklyStatsRepository repo;
     private final NflPlayerWeeklyStatsService service;
 
@@ -112,37 +109,6 @@ public class NflPlayerWeeklyStatsController {
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
 
-    }
-
-    /**
-     * GET /stats/weekly/{season}/recent?beforeWeek={w}&weeks={n}&position={pos} — every finalized REG weekly row of the
-     * season for weeks [max(1, w - n), w - 1], with position and fullName joined in, for building rolling features
-     * (e.g. the Python ML service). {@code position} is optional (case-insensitive; all positions when omitted).
-     * Defaults: weeks=5, at most 8. Returns 200 with the rows, 204 if none (e.g. beforeWeek=1), or 400 if beforeWeek is
-     * missing or below 1, weeks is outside 1..8, or the position is unknown. The literal `recent` segment takes
-     * precedence over the `{week}` variable in the per-player routes above.
-     */
-    @GetMapping("/{season}/recent")
-    public ResponseEntity<List<RecentWeeklyStatsDto>> recentWeeklyStats(
-            @PathVariable int season,
-            @RequestParam int beforeWeek,
-            @RequestParam(defaultValue = "5") int weeks,
-            @RequestParam(required = false) String position
-    ) {
-        if (beforeWeek < 1 || weeks < 1 || weeks > MAX_RECENT_WEEKS) {
-            return ResponseEntity.badRequest().build();
-        }
-        String pos;
-        try {
-            pos = position == null ? null : NflPosition.valueOf(position.toUpperCase()).name();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
-        List<RecentWeeklyStatsDto> rows = repo.getRecentPlayerWeeklyStats(season, Math.max(1, beforeWeek - weeks), beforeWeek - 1, pos);
-        if (rows.isEmpty()) {
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.ok(rows);
     }
 
     /**

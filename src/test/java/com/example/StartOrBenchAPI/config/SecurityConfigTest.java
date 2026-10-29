@@ -1,10 +1,14 @@
 package com.example.StartOrBenchAPI.config;
 
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.beans.factory.annotation.Qualifier;
 import java.util.UUID;
 import java.time.OffsetDateTime;
-import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.nflscores.dto.NflScoresDto;
+import com.example.StartOrBenchAPI.mlservice.dto.MlRecentWeeklyStatsDto;
+import com.example.StartOrBenchAPI.mlservice.MlServiceRepository;
+import com.example.StartOrBenchAPI.mlservice.MlServiceController;
 import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterController;
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleController;
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
@@ -62,7 +66,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class,
         NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class,
         NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class, NflDefenseStatsController.class,
-        ImportedScheduleController.class})
+        ImportedScheduleController.class, MlServiceController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -89,6 +93,8 @@ class SecurityConfigTest {
     @MockitoBean private NflTeamSeasonStatsService teamSeasonStatsService;
     @MockitoBean private NflDefenseService defenseService;
     @MockitoBean private ImportedScheduleService scheduleService;
+    @MockitoBean private MlServiceRepository mlServiceRepository;
+    @Autowired @Qualifier("requestMappingHandlerMapping") private RequestMappingHandlerMapping handlerMapping;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -152,8 +158,7 @@ class SecurityConfigTest {
                 "/players?name=mahomes", "/teams/KC", "/teams/KC/roster", "/stats/2025/playerStats/1",
                 "/stats/weekly/5/top_five", "/stats/weekly/2025/5/all", "/stats/weekly/2025/5/highest/QB",
                 "/stats/weekly/2025/5/live-points", "/defenses", "/defenses/KC", "/defenses/KC/weekly/2025/3",
-                "/defenses/fantasy/2025/5", "/nfl/scoreboard/today", "/nfl/scoreboard/2025/5",
-                "/stats/weekly/2025/recent?beforeWeek=6")) {
+                "/defenses/fantasy/2025/5", "/nfl/scoreboard/today")) {
             mockMvc.perform(anyMethod("GET", path)).andExpect(status().isForbidden());
         }
     }
@@ -180,28 +185,82 @@ class SecurityConfigTest {
     }
 
     @Test
-    void recentWeeklyStatsAndScoreboardByWeek_userAndServiceTokens_get200WithData() throws Exception {
-        // the repositories are mocks that return empty lists (204) unless stubbed, so stub real rows to see a 200
-        when(weeklyStatsRepository.getRecentPlayerWeeklyStats(2025, 1, 5, null)).thenReturn(List.of(
-                new RecentWeeklyStatsDto(StatsFixtures.weekly(UUID.fromString(USER_ID), 2025, 5), "WR", "Test Receiver")));
-        when(nflScoresRepository.findByWeek(2025, 6)).thenReturn(List.of(
+    void nflData_garbageToken_rejected() throws Exception {
+        mockMvc.perform(anyMethod("GET", "/defenses").header("Authorization", "Bearer not.a.token"))
+                .andExpect(status().isForbidden());
+    }
+
+    // ---- /ml-service/**: ML SERVICE ONLY. Only a SERVICE token gets through; the USER case is the one that
+    // discriminates the rule, since anyRequest().authenticated() alone would let a USER token in. ----
+
+    private static final String ML_RECENT = "/ml-service/stats/weekly/2025/recent?beforeWeek=6";
+    private static final String ML_SCOREBOARD = "/ml-service/scoreboard/2025/6";
+
+    private void stubMlService() {
+        // the repository is a mock returning empty lists (204) unless stubbed, so stub real rows to see a 200
+        when(mlServiceRepository.findRecentWeeklyStats(2025, 1, 5, null)).thenReturn(List.of(
+                new MlRecentWeeklyStatsDto(StatsFixtures.weekly(UUID.fromString(USER_ID), 2025, 5), "WR", "Test Receiver")));
+        when(mlServiceRepository.findScoreboardByWeek(2025, 6)).thenReturn(List.of(
                 new NflScoresDto(1L, 2025, 6, OffsetDateTime.parse("2025-10-12T17:00Z"), "pre", "STATUS_SCHEDULED", 0,
                         "15:00", "KC", 0, "LV", 0)));
+    }
 
-        for (String bearer : List.of(token(USER_ID, "USER"), token("stats-service", "SERVICE"))) {
-            mockMvc.perform(anyMethod("GET", "/stats/weekly/2025/recent?beforeWeek=6").header("Authorization", bearer))
-                    .andExpect(status().isOk())
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].position").value("WR"));
-            mockMvc.perform(anyMethod("GET", "/nfl/scoreboard/2025/6").header("Authorization", bearer))
-                    .andExpect(status().isOk())
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].home_team").value("KC"));
+    @Test
+    void mlService_serviceToken_get200OnBothRoutes() throws Exception {
+        stubMlService();
+        String bearer = token("stats-service", "SERVICE");
+
+        mockMvc.perform(anyMethod("GET", ML_RECENT).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].position").value("WR"));
+        mockMvc.perform(anyMethod("GET", ML_SCOREBOARD).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].home_team").value("KC"));
+    }
+
+    @Test
+    void mlService_userAdminGarbageAndNoToken_areForbidden() throws Exception {
+        stubMlService();
+        List<String> bearers = new java.util.ArrayList<>(List.of(
+                token(USER_ID, "USER"), token(USER_ID, "ADMIN"), "Bearer not.a.token"));
+        bearers.add(null);   // no Authorization header at all
+
+        for (String path : List.of(ML_RECENT, ML_SCOREBOARD)) {
+            for (String bearer : bearers) {
+                var request = anyMethod("GET", path);
+                if (bearer != null) request.header("Authorization", bearer);
+                mockMvc.perform(request).andExpect(status().isForbidden());
+            }
         }
     }
 
     @Test
-    void nflData_garbageToken_rejected() throws Exception {
-        mockMvc.perform(anyMethod("GET", "/defenses").header("Authorization", "Bearer not.a.token"))
-                .andExpect(status().isForbidden());
+    void mlService_pathVariantsAndOtherMethods_neverReachAUserToken() throws Exception {
+        stubMlService();
+        String user = token(USER_ID, "USER");
+
+        for (String method : List.of("GET", "HEAD", "POST", "PUT", "DELETE")) {
+            for (String path : List.of("/ml-service", "/ml-service/", ML_RECENT, "/ml-service/stats/weekly/2025/recent/?beforeWeek=6")) {
+                mockMvc.perform(anyMethod(method, path).header("Authorization", user))
+                        .andExpect(status().isForbidden());
+            }
+        }
+    }
+
+    @Test
+    void mlService_everyHandlerUnderThePrefixLivesInTheMlservicePackage_andNoneMapsOutsideIt() {
+        int underPrefix = 0;
+        for (var entry : handlerMapping.getHandlerMethods().entrySet()) {
+            boolean inPackage = entry.getValue().getBeanType().getPackageName()
+                    .startsWith("com.example.StartOrBenchAPI.mlservice");
+            for (String pattern : entry.getKey().getPathPatternsCondition().getPatternValues()) {
+                boolean onPrefix = pattern.equals("/ml-service") || pattern.startsWith("/ml-service/");
+                org.assertj.core.api.Assertions.assertThat(onPrefix)
+                        .as(entry.getValue() + " maps " + pattern).isEqualTo(inPackage);
+                if (onPrefix) underPrefix++;
+            }
+        }
+        org.assertj.core.api.Assertions.assertThat(underPrefix).as("ML-service handlers found").isGreaterThanOrEqualTo(2);
     }
 
     @Test

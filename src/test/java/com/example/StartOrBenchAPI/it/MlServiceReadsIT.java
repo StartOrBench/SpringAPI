@@ -1,10 +1,9 @@
 package com.example.StartOrBenchAPI.it;
 
 import com.example.StartOrBenchAPI.config.SqlLoader;
-import com.example.StartOrBenchAPI.nflscores.NflScoresRepository;
+import com.example.StartOrBenchAPI.mlservice.MlServiceRepository;
+import com.example.StartOrBenchAPI.mlservice.dto.MlRecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.nflscores.dto.NflScoresDto;
-import com.example.StartOrBenchAPI.stats.weekly.NflPlayerWeeklyStatsRepository;
-import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -17,13 +16,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The two ML-service reads against a real Postgres: the windowed all-position weekly stats (REG rows only, joined to
+ * The ML-service-only reads (SERVICE role, /ml-service) against a real Postgres: the windowed all-position weekly stats (REG rows only, joined to
  * nfl_player_info for position and name, optional case-insensitive position filter) and the scoreboard by week.
  */
-class RecentStatsAndScoreboardIT extends PostgresIT {
+class MlServiceReadsIT extends PostgresIT {
 
-    private static NflPlayerWeeklyStatsRepository statsRepo;
-    private static NflScoresRepository scoresRepo;
+    private static MlServiceRepository repo;
 
     private static UUID wr;
     private static UUID qb;
@@ -34,8 +32,7 @@ class RecentStatsAndScoreboardIT extends PostgresIT {
         openSchema();
         migrate("latest");
         NamedParameterJdbcTemplate namedJdbc = new NamedParameterJdbcTemplate(dataSource);
-        statsRepo = new NflPlayerWeeklyStatsRepository(jdbc, namedJdbc, new SqlLoader());
-        scoresRepo = new NflScoresRepository(new SqlLoader(), namedJdbc);
+        repo = new MlServiceRepository(jdbc, namedJdbc, new SqlLoader());
 
         wr = player("WR", "Wide Receiver");
         qb = player("QB", "Quarter Back");
@@ -54,9 +51,9 @@ class RecentStatsAndScoreboardIT extends PostgresIT {
         // a player with no position or name still comes back, with those fields null
         weekly(unknown, 2026, 4, "REG", "KC", "LV", 40);
 
-        // scoreboard: week 5 inserted out of kickoff order, week 6 separate
-        game(2L, 2026, 5, "2026-10-11T17:00:00Z", "KC", "LV");
-        game(1L, 2026, 5, "2026-10-08T00:15:00Z", "CLE", "PIT");
+        // scoreboard: week 5's game ids run opposite to kickoff order (id 1 kicks off last), week 6 separate
+        game(1L, 2026, 5, "2026-10-11T17:00:00Z", "KC", "LV");
+        game(2L, 2026, 5, "2026-10-08T00:15:00Z", "CLE", "PIT");
         game(3L, 2026, 6, "2026-10-18T17:00:00Z", "BUF", "MIA");
         game(4L, 2025, 5, "2025-10-12T17:00:00Z", "DAL", "NYG");
     }
@@ -69,7 +66,7 @@ class RecentStatsAndScoreboardIT extends PostgresIT {
     @Test
     void window_allPositions_isOnlyTheRegRowsOfThoseWeeks_orderedByWeek() {
         // weeks 3..7 of 2026
-        List<RecentWeeklyStatsDto> rows = statsRepo.getRecentPlayerWeeklyStats(2026, 3, 7, null);
+        List<MlRecentWeeklyStatsDto> rows = repo.findRecentWeeklyStats(2026, 3, 7, null);
 
         assertThat(rows).extracting(r -> r.stats().week()).containsExactly(3, 4, 4, 5, 5, 6, 7, 7);
         assertThat(rows).extracting(r -> r.stats().season()).containsOnly(2026);
@@ -79,16 +76,16 @@ class RecentStatsAndScoreboardIT extends PostgresIT {
 
     @Test
     void window_boundaryWeeksAreInclusive_andOutsideWeeksAreExcluded() {
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 3, 3, "WR"))
+        assertThat(repo.findRecentWeeklyStats(2026, 3, 3, "WR"))
                 .extracting(r -> r.stats().week()).containsExactly(3);
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 8, 9, "WR"))
+        assertThat(repo.findRecentWeeklyStats(2026, 8, 9, "WR"))
                 .extracting(r -> r.stats().week()).containsExactly(8, 9);
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 10, 18, null)).isEmpty();
+        assertThat(repo.findRecentWeeklyStats(2026, 10, 18, null)).isEmpty();
     }
 
     @Test
     void rowsCarryPositionNameAndTheStatColumns() {
-        RecentWeeklyStatsDto row = statsRepo.getRecentPlayerWeeklyStats(2026, 5, 5, "WR").get(0);
+        MlRecentWeeklyStatsDto row = repo.findRecentWeeklyStats(2026, 5, 5, "WR").get(0);
 
         assertThat(row.position()).isEqualTo("WR");
         assertThat(row.fullName()).isEqualTo("Wide Receiver");
@@ -101,16 +98,16 @@ class RecentStatsAndScoreboardIT extends PostgresIT {
 
     @Test
     void positionFilter_isCaseInsensitive_andExcludesOtherPositionsAndNullPositions() {
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 1, 9, "wr"))
-                .hasSize(9).extracting(RecentWeeklyStatsDto::position).containsOnly("WR");
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 1, 9, "QB"))
+        assertThat(repo.findRecentWeeklyStats(2026, 1, 9, "wr"))
+                .hasSize(9).extracting(MlRecentWeeklyStatsDto::position).containsOnly("WR");
+        assertThat(repo.findRecentWeeklyStats(2026, 1, 9, "QB"))
                 .extracting(r -> r.stats().week()).containsExactly(5, 7);
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 1, 9, "TE")).isEmpty();
+        assertThat(repo.findRecentWeeklyStats(2026, 1, 9, "TE")).isEmpty();
     }
 
     @Test
     void playerWithNoPositionOrName_isReturnedWhenUnfiltered_withNullFields() {
-        RecentWeeklyStatsDto row = statsRepo.getRecentPlayerWeeklyStats(2026, 4, 4, null).stream()
+        MlRecentWeeklyStatsDto row = repo.findRecentWeeklyStats(2026, 4, 4, null).stream()
                 .filter(r -> r.stats().playerId().equals(unknown)).findFirst().orElseThrow();
 
         assertThat(row.position()).isNull();
@@ -120,18 +117,18 @@ class RecentStatsAndScoreboardIT extends PostgresIT {
     @Test
     void emptyWindow_returnsNothing() {
         // beforeWeek=1 gives from=1 to=0
-        assertThat(statsRepo.getRecentPlayerWeeklyStats(2026, 1, 0, null)).isEmpty();
+        assertThat(repo.findRecentWeeklyStats(2026, 1, 0, null)).isEmpty();
     }
 
     @Test
     void scoreboardByWeek_returnsThatSeasonAndWeekOnly_inKickoffOrder() {
-        List<NflScoresDto> week5 = scoresRepo.findByWeek(2026, 5);
+        List<NflScoresDto> week5 = repo.findScoreboardByWeek(2026, 5);
 
-        assertThat(week5).extracting(NflScoresDto::gameId).containsExactly(1L, 2L);
+        assertThat(week5).extracting(NflScoresDto::gameId).containsExactly(2L, 1L);
         assertThat(week5).extracting(NflScoresDto::homeTeam).containsExactly("CLE", "KC");
         assertThat(week5).extracting(NflScoresDto::awayTeam).containsExactly("PIT", "LV");
-        assertThat(scoresRepo.findByWeek(2026, 6)).extracting(NflScoresDto::gameId).containsExactly(3L);
-        assertThat(scoresRepo.findByWeek(2026, 12)).isEmpty();
+        assertThat(repo.findScoreboardByWeek(2026, 6)).extracting(NflScoresDto::gameId).containsExactly(3L);
+        assertThat(repo.findScoreboardByWeek(2026, 12)).isEmpty();
     }
 
     private static UUID player(String position, String fullName) {

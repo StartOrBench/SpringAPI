@@ -1,5 +1,5 @@
--- Finalized REG weekly rows for every player in [from, to] weeks (all positions unless a position is given), with
--- position and name from nfl_player_info. Params: season, fromWeek, toWeek, position, position.
+-- ML service: finalized REG weekly rows for every player in [fromWeek, toWeek] (all positions unless a position is
+-- given), with position and name from nfl_player_info. Params: season, fromWeek, toWeek, position, position.
 SELECT
     w.player_id,
     w.season,

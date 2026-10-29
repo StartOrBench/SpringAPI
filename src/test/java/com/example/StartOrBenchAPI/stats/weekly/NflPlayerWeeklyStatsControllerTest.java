@@ -1,8 +1,5 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.any;
-import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerLivePointsDto;
@@ -275,110 +272,5 @@ class NflPlayerWeeklyStatsControllerTest {
                         .content("[" + LIVE_ROW.replace("\"week\": ", "\"ignored\": ") + "]"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
-    }
-
-    // ---- GET /stats/weekly/{season}/recent ----
-
-    private static RecentWeeklyStatsDto recentRow(UUID id, int week, String position, String name) {
-        return new RecentWeeklyStatsDto(
-                StatsFixtures.weekly(id, 2026, week, Map.of("team", "KC", "opponentTeam", "LV", "receivingYards", 88,
-                        "targetShare", new BigDecimal("0.25"))),
-                position, name);
-    }
-
-    @Test
-    void recentWeeklyStats_found_returnsFlatRowsWithPositionAndName() throws Exception {
-        when(repo.getRecentPlayerWeeklyStats(2026, 1, 5, null)).thenReturn(List.of(
-                recentRow(PLAYER_ID, 5, "WR", "Test Receiver"),
-                recentRow(UUID.fromString("00000000-0000-0000-0000-000000000002"), 5, "QB", "Test Passer")));
-
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "6"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
-                .andExpect(jsonPath("$[0].week").value(5))
-                .andExpect(jsonPath("$[0].opponentTeam").value("LV"))
-                .andExpect(jsonPath("$[0].receivingYards").value(88))
-                .andExpect(jsonPath("$[0].targetShare").value(0.25))
-                .andExpect(jsonPath("$[0].position").value("WR"))
-                .andExpect(jsonPath("$[0].fullName").value("Test Receiver"))
-                .andExpect(jsonPath("$[0].stats").doesNotExist())
-                .andExpect(jsonPath("$[1].position").value("QB"));
-    }
-
-    @Test
-    void recentWeeklyStats_windowIsFiveWeeksBeforeTheTargetWeekByDefault() throws Exception {
-        when(repo.getRecentPlayerWeeklyStats(2026, 1, 5, null)).thenReturn(List.of(recentRow(PLAYER_ID, 5, "WR", "A")));
-        when(repo.getRecentPlayerWeeklyStats(2026, 9, 13, null)).thenReturn(List.of(recentRow(PLAYER_ID, 13, "WR", "A")));
-
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "6")).andExpect(status().isOk());
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "14")).andExpect(status().isOk());
-        verify(repo).getRecentPlayerWeeklyStats(2026, 1, 5, null);
-        verify(repo).getRecentPlayerWeeklyStats(2026, 9, 13, null);
-    }
-
-    @Test
-    void recentWeeklyStats_earlySeasonWindowClampsToWeekOneAndNeverGoesNegative() throws Exception {
-        when(repo.getRecentPlayerWeeklyStats(2026, 1, 2, null)).thenReturn(List.of(recentRow(PLAYER_ID, 2, "WR", "A")));
-
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "3")).andExpect(status().isOk());
-        verify(repo).getRecentPlayerWeeklyStats(2026, 1, 2, null);
-    }
-
-    @Test
-    void recentWeeklyStats_weeksParamAndPositionArePassedThrough() throws Exception {
-        when(repo.getRecentPlayerWeeklyStats(2026, 4, 7, "WR")).thenReturn(List.of(recentRow(PLAYER_ID, 7, "WR", "A")));
-
-        mockMvc.perform(get("/stats/weekly/2026/recent")
-                        .param("beforeWeek", "8").param("weeks", "4").param("position", "wr"))
-                .andExpect(status().isOk());
-        verify(repo).getRecentPlayerWeeklyStats(2026, 4, 7, "WR");
-    }
-
-    @Test
-    void recentWeeklyStats_noRows_returns204() throws Exception {
-        when(repo.getRecentPlayerWeeklyStats(2026, 1, 0, null)).thenReturn(List.of());
-
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "1")).andExpect(status().isNoContent());
-    }
-
-    @Test
-    void recentWeeklyStats_invalidInput_returns400AndNeverQueries() throws Exception {
-        mockMvc.perform(get("/stats/weekly/2026/recent")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "0")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "6").param("weeks", "0"))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "6").param("weeks", "9"))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "6").param("position", "xyz"))
-                .andExpect(status().isBadRequest());
-        verify(repo, never()).getRecentPlayerWeeklyStats(anyInt(), anyInt(), anyInt(), any());
-    }
-
-    @Test
-    void recentWeeklyStats_weeksAtTheCapIsAccepted() throws Exception {
-        when(repo.getRecentPlayerWeeklyStats(2026, 2, 9, null)).thenReturn(List.of(recentRow(PLAYER_ID, 9, "WR", "A")));
-
-        mockMvc.perform(get("/stats/weekly/2026/recent").param("beforeWeek", "10").param("weeks", "8"))
-                .andExpect(status().isOk());
-    }
-
-    @Test
-    void recentRoute_doesNotShadowTheExistingPerPlayerAndTopFiveRoutes() throws Exception {
-        when(repo.topFivePerformers(6)).thenReturn(List.of(simple()));
-        when(repo.getPlayerFullWeeklyStats(6, PLAYER_ID)).thenReturn(java.util.Optional.of(StatsFixtures.weekly(PLAYER_ID, 2026, 6)));
-
-        mockMvc.perform(get("/stats/weekly/6/top_five")).andExpect(status().isOk());
-        mockMvc.perform(get("/stats/weekly/6/" + PLAYER_ID)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.week").value(6));
-        verify(repo, never()).getRecentPlayerWeeklyStats(anyInt(), anyInt(), anyInt(), any());
-    }
-
-    @Test
-    void trendRecent_whichMatchesTwoPatterns_isAClientErrorNotAServerError() throws Exception {
-        int status = mockMvc.perform(get("/stats/weekly/trend/recent").param("beforeWeek", "6"))
-                .andReturn().getResponse().getStatus();
-
-        assertThat(status).as("GET /stats/weekly/trend/recent").isBetween(400, 499);
     }
 }

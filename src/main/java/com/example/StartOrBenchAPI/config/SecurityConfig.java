@@ -69,6 +69,9 @@ public class SecurityConfig {
                 // token at POST /service-auth/token (see ServiceAuthController/Service), then uses
                 // it here — never ADMIN, never a user-ownership check, since it isn't a user.
                 .requestMatchers(HttpMethod.PUT, "/stats/projections/**").hasRole("SERVICE")
+                // ML SERVICE ONLY: every read the Python stats/ML service makes for its own use lives under /ml-service
+                // (see MlServiceController). No Web or user token may reach it; do not add Web/user routes here.
+                .requestMatchers("/ml-service/**").hasRole("SERVICE")
                 // Third-party league refresh from the Python pipeline (thirdpartyfantasy.py) — each call
                 // replaces every roster / standings row it names, so no user may hit these. Same for the live-stats
                 // job's scoreboard upserts.
