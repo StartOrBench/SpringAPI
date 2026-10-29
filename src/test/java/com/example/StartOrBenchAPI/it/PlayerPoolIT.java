@@ -155,12 +155,21 @@ class PlayerPoolIT extends PostgresIT {
 
     @Test
     void findByIdUsesTheSameScoring() {
-        assertThat(playerRepo.findById(kicker)).hasValueSatisfying(k -> {
+        assertThat(playerRepo.findById(kicker, null)).hasValueSatisfying(k -> {
             assertThat(k.totalFantasyPoints()).isEqualByComparingTo("17");
             assertThat(k.avgFantasyPoints()).isEqualByComparingTo("17");
         });
-        assertThat(playerRepo.findById(qb)).hasValueSatisfying(q ->
+        assertThat(playerRepo.findById(qb, null)).hasValueSatisfying(q ->
                 assertThat(q.projectedPoints()).isEqualByComparingTo("30.1"));
+    }
+
+    @Test
+    void findByIdCanPinProjectionToAnExplicitWeek() {
+        // Week 3 has the latest projection (30.1, asserted above), but a caller summing a
+        // matchup's starters for week 2 (e.g. findMatchups.sql) needs week 2's own number (20),
+        // not whatever the latest loaded projection week happens to be.
+        assertThat(playerRepo.findById(qb, 2)).hasValueSatisfying(q ->
+                assertThat(q.projectedPoints()).isEqualByComparingTo("20"));
     }
 
     @Test

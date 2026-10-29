@@ -9,6 +9,12 @@ latest_projection AS (
     SELECT max(week) AS week FROM nfl_player_projected_stats
     WHERE season = (SELECT season FROM current_season)
 ),
+-- Callers can pin the projection to a specific week (e.g. a league's current_week, so this
+-- lines up with the matchup totals computed from that same week in findMatchups.sql); falls
+-- back to the latest week with projections loaded when no week is given.
+requested_week AS (
+    SELECT COALESCE(CAST(? AS integer), (SELECT week FROM latest_projection)) AS week
+),
 -- Regular-season PPR points per player-week. nflverse stores 0 for kickers, so they're scored here
 -- with ScoringEngine's rules: FG under 40 = 3, 40-49 = 4, 50+ = 5, PAT = 1, missed FG = -1.
 weekly_points AS (
@@ -39,7 +45,7 @@ LEFT JOIN weekly_points wp ON wp.player_id = p.player_id
 LEFT JOIN nfl_player_projected_stats ps
     ON p.player_id = ps.player_id
     AND ps.season = (SELECT season FROM current_season)
-    AND ps.week   = (SELECT week FROM latest_projection)
+    AND ps.week   = (SELECT week FROM requested_week)
 LEFT JOIN weekly_points pw
     ON pw.player_id = p.player_id
     AND pw.week     = (SELECT week FROM prev_week)
