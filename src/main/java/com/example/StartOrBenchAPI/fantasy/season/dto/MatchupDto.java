@@ -8,7 +8,8 @@ import java.util.UUID;
 
 /**
  * One game of a league week. Points and settledAt are null until the week is settled (imported leagues: points are
- * live during games); projected totals are set only for imported leagues. result is P, H, A or T.
+ * live during games). Projected totals are summed on read from each side's current starters, for unsettled games
+ * only (the current and future weeks). result is P, H, A or T.
  */
 public record MatchupDto(
         Long matchupId,

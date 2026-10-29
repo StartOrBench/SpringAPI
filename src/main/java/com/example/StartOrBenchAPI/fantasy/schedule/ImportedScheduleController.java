@@ -41,7 +41,7 @@ public class ImportedScheduleController {
     }
 
     /**
-     * PUT /fantasy/schedule/matchups/batch — sets points, projected totals and/or results of stored games.
+     * PUT /fantasy/schedule/matchups/batch — sets points and/or results of stored games.
      * Returns the number of games updated (a native league's or unknown matchup isn't); 400 for an empty list or row.
      */
     @PutMapping("/matchups/batch")

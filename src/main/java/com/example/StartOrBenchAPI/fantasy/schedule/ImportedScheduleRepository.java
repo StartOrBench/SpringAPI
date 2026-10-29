@@ -68,8 +68,6 @@ public class ImportedScheduleRepository {
                         .addValue("matchupId", r.matchupId())
                         .addValue("homePoints", r.homePoints())
                         .addValue("awayPoints", r.awayPoints())
-                        .addValue("homeProjected", r.homeProjected())
-                        .addValue("awayProjected", r.awayProjected())
                         .addValue("result", r.result()))
                 .toArray(SqlParameterSource[]::new);
         return Arrays.stream(namedJdbc.batchUpdate(sqlLoader.load("/fantasy/schedule/updateMatchup.sql"), batch))
