@@ -11,8 +11,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Reads of a native league's season: the games of a week and the standings. Caller authorization (league member /
- * ADMIN) happens in the controller. Throws ResponseStatusException: 404 not a native league, 400 week out of range.
+ * Reads of a league's season: the games of a week (any league; imported ones are written by the pipeline) and the
+ * standings (native leagues only). Caller authorization (league member / ADMIN) happens in the controller. Throws
+ * ResponseStatusException: 404 no league / standings of an imported league, 400 week out of range.
  */
 @Service
 public class SeasonService {
@@ -28,7 +29,7 @@ public class SeasonService {
      */
     @Transactional(readOnly = true)
     public MatchupsDto matchups(Long leagueId, Integer week) {
-        SeasonLeague league = requireNative(leagueId);
+        SeasonLeague league = requireLeague(leagueId);
         Optional<int[]> bounds = seasonRepo.scheduleBounds(leagueId, league.season());
         if (bounds.isEmpty()) {
             return new MatchupsDto(leagueId, week != null ? week : league.currentWeek(), List.of());
@@ -49,9 +50,13 @@ public class SeasonService {
         return seasonRepo.findStandings(leagueId);
     }
 
-    private SeasonLeague requireNative(Long leagueId) {
-        SeasonLeague league = seasonRepo.findLeague(leagueId)
+    private SeasonLeague requireLeague(Long leagueId) {
+        return seasonRepo.findLeague(leagueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "League not found"));
+    }
+
+    private SeasonLeague requireNative(Long leagueId) {
+        SeasonLeague league = requireLeague(leagueId);
         if (!"SOB".equals(league.provider())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "League not found");
         }

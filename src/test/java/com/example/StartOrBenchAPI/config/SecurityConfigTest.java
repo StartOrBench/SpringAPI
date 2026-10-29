@@ -1,6 +1,8 @@
 package com.example.StartOrBenchAPI.config;
 
 import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterController;
+import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleController;
+import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
 import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterRepository;
 import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterService;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoController;
@@ -44,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,7 +56,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class,
         NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class,
-        NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class, NflDefenseStatsController.class})
+        NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class, NflDefenseStatsController.class,
+        ImportedScheduleController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -79,6 +83,7 @@ class SecurityConfigTest {
     @MockitoBean private NflTeamWeeklyStatsService teamWeeklyStatsService;
     @MockitoBean private NflTeamSeasonStatsService teamSeasonStatsService;
     @MockitoBean private NflDefenseService defenseService;
+    @MockitoBean private ImportedScheduleService scheduleService;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
 
@@ -93,6 +98,8 @@ class SecurityConfigTest {
         when(teamWeeklyStatsService.upsertStats(anyList())).thenReturn(1);
         when(teamSeasonStatsService.upsertStats(anyList())).thenReturn(1);
         when(defenseService.upsertLiveStats(anyList())).thenReturn(1);
+        when(scheduleService.replacePairings(anyList())).thenReturn(1);
+        when(scheduleService.updateMatchups(anyList())).thenReturn(1);
     }
 
     private String token(String subject, String role) {
@@ -341,5 +348,42 @@ class SecurityConfigTest {
         mockMvc.perform(statsBatch(path))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService, defenseService);
+    }
+
+    // ---- POST /fantasy/schedule/batch, PUT /fantasy/schedule/matchups/batch ----
+
+    private MockHttpServletRequestBuilder scheduleBatch(String path) {
+        return path.endsWith("/matchups/batch")
+                ? put(path).contentType(MediaType.APPLICATION_JSON).content("""
+                        [{"matchup_id":41,"home_points":88.4}]
+                        """)
+                : post(path).contentType(MediaType.APPLICATION_JSON).content("""
+                        [{"league_id":665,"season":2026,"week":8,"home":"00000000-0000-0000-0000-000000000001"}]
+                        """);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/fantasy/schedule/batch", "/fantasy/schedule/matchups/batch"})
+    void scheduleBatch_serviceToken_returns200(String path) throws Exception {
+        mockMvc.perform(scheduleBatch(path).header("Authorization", token("stats-service", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/fantasy/schedule/batch, USER", "/fantasy/schedule/batch, ADMIN",
+                "/fantasy/schedule/matchups/batch, USER", "/fantasy/schedule/matchups/batch, ADMIN"})
+    void scheduleBatch_userOrAdminToken_returns403(String path, String role) throws Exception {
+        mockMvc.perform(scheduleBatch(path).header("Authorization", token(USER_ID, role)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(scheduleService);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/fantasy/schedule/batch", "/fantasy/schedule/matchups/batch"})
+    void scheduleBatch_noToken_returns403(String path) throws Exception {
+        mockMvc.perform(scheduleBatch(path))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(scheduleService);
     }
 }
