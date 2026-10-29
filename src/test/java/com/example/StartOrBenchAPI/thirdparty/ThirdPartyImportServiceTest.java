@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.FinalScoreDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportResultDto;
@@ -280,8 +281,9 @@ class ThirdPartyImportServiceTest {
 
     @Test
     void importAccount_storesTheLeaguesPairingsUnderOurTeamIds() {
-        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2), new ImportedGameDto(2, 2, null),
-                new ImportedGameDto(3, 1, 99)));     // team 99 wasn't imported (no owner)
+        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2, 0, 0.0, false),
+                new ImportedGameDto(2, 2, null, 0, null, false),
+                new ImportedGameDto(3, 1, 99, 0, 0.0, false)));     // team 99 wasn't imported (no owner)
 
         service.importAccount(USER_ID, sleeper("zang173"));
 
@@ -291,8 +293,21 @@ class ThirdPartyImportServiceTest {
     }
 
     @Test
+    void importAccount_recordsTheFinishedGamesScores() {
+        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2, 120.5, 99.25, true),
+                new ImportedGameDto(2, 2, null, 101.2, null, true),
+                new ImportedGameDto(3, 1, 2, 12.0, 3.5, false)));        // in progress: left to the live job
+
+        service.importAccount(USER_ID, sleeper("zang173"));
+
+        verify(scheduleService).recordFinals(7L, SEASON, List.of(
+                new FinalScoreDto(1, TEAM_1, new BigDecimal("120.5"), new BigDecimal("99.25")),
+                new FinalScoreDto(2, TEAM_2, new BigDecimal("101.2"), null)));
+    }
+
+    @Test
     void importAccount_scheduleFailure_stillImportsTheLeague() {
-        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2)));
+        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2, 0, 0.0, false)));
         when(scheduleService.replacePairings(anyList())).thenThrow(new IllegalArgumentException("bad pairing"));
 
         assertThat(service.importAccount(USER_ID, sleeper("zang173"))).isEqualTo(new ImportResultDto(1, 0));

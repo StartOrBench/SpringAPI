@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.it;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleRepository;
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.FinalScoreDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.MatchupUpdateDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import com.example.StartOrBenchAPI.fantasy.season.SeasonRepository;
@@ -124,6 +125,21 @@ class ImportedScheduleIT extends PostgresIT {
                 .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple("T1", "T4"),
                         org.assertj.core.groups.Tuple.tuple("T2", "T3"));
         assertThat(week(l, 9)).hasSize(2);
+    }
+
+    @Test
+    void recordFinals_findsGamesByWeekAndHomeAndSettlesThem() {
+        League l = newLeague("sleeper");
+        schedule.replacePairings(List.of(game(l, 1, 0, 1), game(l, 1, 2, 3), game(l, 2, 0, 2)));
+
+        assertThat(schedule.recordFinals(l.id(), 2026, List.of(
+                new FinalScoreDto(1, l.teams().get(0), new BigDecimal("120.50"), new BigDecimal("99.25")),
+                new FinalScoreDto(1, l.teams().get(2), new BigDecimal("88"), new BigDecimal("101.10"))))).isEqualTo(2);
+
+        assertThat(week(l, 1)).extracting(MatchupDto::result).containsExactly("H", "A");
+        assertThat(week(l, 1).get(0).homePoints()).isEqualByComparingTo("120.50");
+        assertThat(week(l, 1).get(0).settledAt()).isNotNull();
+        assertThat(week(l, 2).get(0).result()).isEqualTo("P");
     }
 
     @Test
