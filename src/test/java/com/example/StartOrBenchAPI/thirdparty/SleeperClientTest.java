@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.thirdparty;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedGameDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -231,5 +233,41 @@ class SleeperClientTest {
         assertThatThrownBy(() -> client.fetchAccount(request("zang173"), 2026))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+    }
+
+    // ---- fetchSchedule ----
+
+    private static ImportedLeagueDto dynasty() {
+        return new ImportedLeagueDto(Long.parseLong(DYNASTY), "Dynasty", 2026, 15, 4, 8, null, null, List.of());
+    }
+
+    @Test
+    void fetchSchedule_readsTheRegularSeasonWeeksAndPairsByMatchupId() {
+        respond(BASE + "/league/" + DYNASTY, """
+                {"league_id":"%s","settings":{"start_week":1,"playoff_week_start":3}}""".formatted(DYNASTY));
+        respond(BASE + "/league/" + DYNASTY + "/matchups/1", """
+                [{"roster_id":4,"matchup_id":1},{"roster_id":2,"matchup_id":2},
+                 {"roster_id":1,"matchup_id":1},{"roster_id":3,"matchup_id":2}]""");
+        respond(BASE + "/league/" + DYNASTY + "/matchups/2", """
+                [{"roster_id":1,"matchup_id":1},{"roster_id":2,"matchup_id":null},{"roster_id":3,"matchup_id":2}]""");
+
+        List<ImportedGameDto> games = client.fetchSchedule(request("zang173"), dynasty());
+
+        // week 2: roster 2 has no game, roster 3 is alone under matchup 2 (a bye); no request for playoff week 3
+        assertThat(games).containsExactly(
+                new ImportedGameDto(1, 1, 4), new ImportedGameDto(1, 2, 3),
+                new ImportedGameDto(2, 1, null), new ImportedGameDto(2, 3, null));
+        server.verify();
+    }
+
+    @Test
+    void fetchSchedule_noPlayoffWeekMeansThroughWeek18() {
+        respond(BASE + "/league/" + DYNASTY, """
+                {"league_id":"%s","settings":{"start_week":17,"playoff_week_start":0}}""".formatted(DYNASTY));
+        respond(BASE + "/league/" + DYNASTY + "/matchups/17", "[]");
+        respond(BASE + "/league/" + DYNASTY + "/matchups/18", "[]");
+
+        assertThat(client.fetchSchedule(request("zang173"), dynasty())).isEmpty();
+        server.verify();
     }
 }

@@ -35,7 +35,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The pipeline's writes for imported leagues on a real Postgres: weekly pairings (with V25's one-game-per-week
- * trigger), then points and V27's projected totals through the coalescing update, read back through the matchups GET.
+ * trigger), then points and results through the coalescing update, read back through the matchups GET along with the
+ * projected totals it sums from starters.
  */
 class ImportedScheduleIT extends PostgresIT {
 
@@ -71,6 +72,10 @@ class ImportedScheduleIT extends PostgresIT {
         ctx = new AnnotationConfigApplicationContext(Config.class);
         schedule = ctx.getBean(ImportedScheduleService.class);
         seasonService = ctx.getBean(SeasonService.class);
+        jdbc.update("""
+                insert into nfl_team_info (team_key, city, nickname, full_name, conference, division, bye_week,
+                                           off_scheme, def_scheme, color1, color2, logo_url, wordmark_url)
+                values ('KC', 'c', 'n', 'KC', 'X', 'Y', 99, 'o', 'd', '#000', '#fff', 'l', 'w')""");
     }
 
     @AfterAll
@@ -122,22 +127,55 @@ class ImportedScheduleIT extends PostgresIT {
     }
 
     @Test
-    void matchupUpdates_pointsAndProjectionsNeverOverwriteEachOther() {
+    void matchupUpdates_pointsAndAResultNeverClearEachOther() {
         League l = newLeague("espn");
         schedule.replacePairings(List.of(game(l, 8, 0, 1)));
         long id = week(l, 8).get(0).matchupId();
 
         assertThat(schedule.updateMatchups(List.of(
-                new MatchupUpdateDto(id, null, null, new BigDecimal("118.20"), new BigDecimal("109.90"), null)))).isEqualTo(1);
-        schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("88.40"), new BigDecimal("102.10"), null, null, null)));
+                new MatchupUpdateDto(id, new BigDecimal("88.40"), new BigDecimal("102.10"), null)))).isEqualTo(1);
+        schedule.updateMatchups(List.of(new MatchupUpdateDto(id, null, new BigDecimal("104.00"), null)));
 
         MatchupDto game = week(l, 8).get(0);
         assertThat(game.homePoints()).isEqualByComparingTo("88.40");
-        assertThat(game.awayPoints()).isEqualByComparingTo("102.10");
-        assertThat(game.homeProjected()).isEqualByComparingTo("118.20");
-        assertThat(game.awayProjected()).isEqualByComparingTo("109.90");
+        assertThat(game.awayPoints()).isEqualByComparingTo("104.00");
         assertThat(game.result()).isEqualTo("P");
         assertThat(game.settledAt()).isNull();
+    }
+
+    private UUID starter(UUID team, boolean starting) {
+        UUID player = jdbc.queryForObject("insert into nfl_player_id_link default values returning player_id", UUID.class);
+        jdbc.update("insert into nfl_player_info (player_id, team_key, position, active, full_name) values (?, 'KC', 'WR', true, 'p')",
+                player);
+        jdbc.update("insert into fantasy_rosters (roster_id, player_id, is_starter) values (?, ?, ?)", team, player, starting);
+        return player;
+    }
+
+    private void project(UUID player, int week, String points) {
+        jdbc.update("insert into nfl_player_projected_stats (player_id, season, week, proj_points) values (?, 2026, ?, ?)",
+                player, week, new BigDecimal(points));
+    }
+
+    @Test
+    void projections_areSummedOnReadForUnsettledWeeksOnly() {
+        League l = newLeague("sleeper");
+        schedule.replacePairings(List.of(game(l, 7, 0, 1), game(l, 8, 0, 1), game(l, 9, 0, 1)));
+        UUID a = starter(l.teams().get(0), true), b = starter(l.teams().get(0), true);
+        UUID bench = starter(l.teams().get(0), false);
+        starter(l.teams().get(1), true);                                     // the away side's only starter
+        project(a, 7, "15");
+        project(a, 8, "20.5");
+        project(b, 8, "11.25");
+        project(bench, 8, "30");
+        project(a, 9, "9");
+        schedule.updateMatchups(List.of(new MatchupUpdateDto(week(l, 7).get(0).matchupId(),
+                new BigDecimal("120"), new BigDecimal("99"), "H")));
+
+        MatchupDto current = week(l, 8).get(0);
+        assertThat(current.homeProjected()).isEqualByComparingTo("31.75");   // bench player left out
+        assertThat(current.awayProjected()).isNull();                         // no starter projected yet
+        assertThat(week(l, 9).get(0).homeProjected()).isEqualByComparingTo("9");
+        assertThat(week(l, 7).get(0).homeProjected()).isNull();               // settled: no projection
     }
 
     @Test
@@ -146,9 +184,9 @@ class ImportedScheduleIT extends PostgresIT {
         schedule.replacePairings(List.of(game(l, 8, 0, 1)));
         long id = week(l, 8).get(0).matchupId();
 
-        schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("120"), new BigDecimal("99"), null, null, "H")));
+        schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("120"), new BigDecimal("99"), "H")));
         Timestamp first = jdbc.queryForObject("select settled_at from schedule_matchups where matchup_id = ?", Timestamp.class, id);
-        schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("121"), null, null, null, "H")));
+        schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("121"), null, "H")));
 
         assertThat(first).isNotNull();
         assertThat(jdbc.queryForObject("select settled_at from schedule_matchups where matchup_id = ?", Timestamp.class, id))
@@ -168,7 +206,7 @@ class ImportedScheduleIT extends PostgresIT {
         long id = jdbc.queryForObject("insert into schedule_matchups (schedule_id, home, away) values (?, ?, ?) returning matchup_id",
                 Long.class, scheduleId, l.teams().get(0), l.teams().get(1));
 
-        assertThat(schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("50"), null, null, null, "H")))).isZero();
+        assertThat(schedule.updateMatchups(List.of(new MatchupUpdateDto(id, new BigDecimal("50"), null, "H")))).isZero();
         assertThat(jdbc.queryForObject("select result from schedule_matchups where matchup_id = ?", String.class, id))
                 .isEqualTo("P");
     }

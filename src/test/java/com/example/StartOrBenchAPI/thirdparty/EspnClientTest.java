@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.thirdparty;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedGameDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -200,5 +202,25 @@ class EspnClientTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> client.fetchAccount(request(123456L, SWID, null), 2026))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // ---- fetchSchedule ----
+
+    @Test
+    void fetchSchedule_keepsRegularSeasonGamesWithEspnsHomeAndAway() {
+        server.expect(requestTo("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/2026"
+                        + "/segments/0/leagues/123456?view=mMatchupScore"))
+                .andExpect(header(HttpHeaders.COOKIE, "SWID={" + NORMALIZED_SWID + "}; espn_s2=s2cookie"))
+                .andRespond(withSuccess("""
+                        {"schedule":[
+                          {"matchupPeriodId":1,"playoffTierType":"NONE","home":{"teamId":2},"away":{"teamId":3}},
+                          {"matchupPeriodId":2,"playoffTierType":"NONE","home":{"teamId":4}},
+                          {"matchupPeriodId":15,"playoffTierType":"WINNERS_BRACKET","home":{"teamId":1},"away":{"teamId":2}}
+                        ]}""", MediaType.APPLICATION_JSON));
+        ImportedLeagueDto league = new ImportedLeagueDto(123456L, "L", 2026, 15, 4, 8, 0L, null, List.of());
+
+        List<ImportedGameDto> games = client.fetchSchedule(request(123456L, SWID, "s2cookie"), league);
+
+        assertThat(games).containsExactly(new ImportedGameDto(1, 2, 3), new ImportedGameDto(2, 4, null));
     }
 }

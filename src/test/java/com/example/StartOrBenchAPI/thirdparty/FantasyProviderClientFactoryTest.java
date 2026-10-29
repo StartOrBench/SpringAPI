@@ -2,6 +2,8 @@ package com.example.StartOrBenchAPI.thirdparty;
 
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedGameDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -19,6 +21,11 @@ class FantasyProviderClientFactoryTest {
         @Override
         public ImportedAccountDto fetchAccount(ImportRequestDto request, int season) {
             return new ImportedAccountDto("sleeper-user", List.of());
+        }
+
+        @Override
+        public List<ImportedGameDto> fetchSchedule(ImportRequestDto request, ImportedLeagueDto league) {
+            return List.of();
         }
     }
 

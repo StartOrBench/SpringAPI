@@ -84,7 +84,7 @@ class ImportedScheduleControllerTest {
                         .content("""
                                 [
                                   {"matchup_id":41,"home_points":88.4,"away_points":102.1},
-                                  {"matchupId":42,"homeProjected":118.2,"awayProjected":109.9,"result":"H"}
+                                  {"matchupId":42,"result":"H"}
                                 ]
                                 """))
                 .andExpect(status().isOk())
