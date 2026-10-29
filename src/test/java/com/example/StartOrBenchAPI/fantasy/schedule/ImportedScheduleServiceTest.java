@@ -155,14 +155,14 @@ class ImportedScheduleServiceTest {
 
     @Test
     void updateMatchups_rowWithNothingToSet_rejected() {
-        assertThatThrownBy(() -> service.updateMatchups(List.of(new MatchupUpdateDto(41L, null, null, null, null, null))))
+        assertThatThrownBy(() -> service.updateMatchups(List.of(new MatchupUpdateDto(41L, null, null, null))))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(repo, never()).updateMatchups(any());
     }
 
     @Test
     void updateMatchups_returnsTheRepositoryCount() {
-        List<MatchupUpdateDto> rows = List.of(new MatchupUpdateDto(41L, new BigDecimal("88.4"), null, null, null, null));
+        List<MatchupUpdateDto> rows = List.of(new MatchupUpdateDto(41L, new BigDecimal("88.4"), null, null));
         when(repo.updateMatchups(rows)).thenReturn(1);
 
         assertThat(service.updateMatchups(rows)).isEqualTo(1);

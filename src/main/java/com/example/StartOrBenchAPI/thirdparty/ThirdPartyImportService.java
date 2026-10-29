@@ -1,8 +1,11 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
+import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportResultDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedGameDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
@@ -14,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -22,7 +26,7 @@ import java.util.stream.Collectors;
 
 /**
  * Links a user's Sleeper or ESPN account: fetch every league the request covers, save the account to the
- * user's profile, then write each league. Deliberately not @Transactional — the fetch is slow third-party
+ * user's profile, then write each league and its regular-season schedule. Deliberately not @Transactional — the fetch is slow third-party
  * HTTP that shouldn't hold a connection, and each league commits on its own so one bad league doesn't
  * roll back the rest.
  */
@@ -34,15 +38,18 @@ public class ThirdPartyImportService {
     private final FantasyProviderClientFactory clients;
     private final UserRepository userRepo;
     private final ThirdPartyImportRepository importRepo;
+    private final ImportedScheduleService scheduleService;
     private final int season;
 
     public ThirdPartyImportService(FantasyProviderClientFactory clients,
                                    UserRepository userRepo,
                                    ThirdPartyImportRepository importRepo,
+                                   ImportedScheduleService scheduleService,
                                    @Value("${thirdparty.season}") int season) {
         this.clients = clients;
         this.userRepo = userRepo;
         this.importRepo = importRepo;
+        this.scheduleService = scheduleService;
         this.season = season;
     }
 
@@ -75,8 +82,9 @@ public class ThirdPartyImportService {
         int skipped = 0;
         for (ImportedLeagueDto league : account.leagues()) {
             try {
-                importRepo.importLeague(userId, provider, account.providerUserId(), league, resolved);
+                long leagueId = importRepo.importLeague(userId, provider, account.providerUserId(), league, resolved);
                 imported++;
+                importSchedule(client, filled, leagueId, league);
             } catch (RuntimeException e) {
                 log.error("Error importing {} league {}: {}", provider, league.externalId(), e.getMessage());
                 skipped++;
@@ -84,6 +92,32 @@ public class ThirdPartyImportService {
         }
         log.info("Imported {} of {} {} leagues for user {}.", imported, imported + skipped, provider, userId);
         return new ImportResultDto(imported, skipped);
+    }
+
+    /**
+     * Stores the league's regular-season pairings so its matchups show right away instead of after the pipeline's
+     * next matchups run. Best effort: a provider or write failure is logged and the league stays imported (the
+     * pipeline fills the schedule in later). Games with a team we didn't import (no owner) are left out.
+     */
+    private void importSchedule(FantasyProviderClient client, ImportRequestDto request, long leagueId,
+                                ImportedLeagueDto league) {
+        try {
+            List<ImportedGameDto> games = client.fetchSchedule(request, league);
+            Map<Integer, UUID> teams = importRepo.teamIdsByProviderId(leagueId);
+            List<SchedulePairingDto> rows = games.stream()
+                    .filter(g -> teams.containsKey(g.homeTeamId())
+                            && (g.awayTeamId() == null || teams.containsKey(g.awayTeamId())))
+                    .map(g -> new SchedulePairingDto(leagueId, league.season(), g.week(), teams.get(g.homeTeamId()),
+                            g.awayTeamId() == null ? null : teams.get(g.awayTeamId())))
+                    .toList();
+            if (!rows.isEmpty()) {
+                scheduleService.replacePairings(rows);
+            }
+            log.info("Imported {} games for league {}.", rows.size(), league.externalId());
+        } catch (RuntimeException e) {
+            log.warn("Couldn't import the schedule of league {}; the pipeline will fill it in: {}",
+                    league.externalId(), e.getMessage());
+        }
     }
 
     /** Blank account fields fall back to what the user saved last time. The ESPN league id never does. */

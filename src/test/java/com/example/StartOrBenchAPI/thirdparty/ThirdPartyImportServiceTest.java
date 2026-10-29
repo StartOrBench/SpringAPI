@@ -1,8 +1,11 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
+import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportResultDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedGameDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
@@ -32,6 +35,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -53,6 +57,7 @@ class ThirdPartyImportServiceTest {
     @Mock private FantasyProviderClient espnClient;
     @Mock private UserRepository userRepo;
     @Mock private ThirdPartyImportRepository importRepo;
+    @Mock private ImportedScheduleService scheduleService;
 
     private ThirdPartyImportService service;
 
@@ -64,7 +69,7 @@ class ThirdPartyImportServiceTest {
         when(userRepo.updateSleeperUsername(any(), anyString())).thenReturn(true);
         when(userRepo.updateEspnCredentials(any(), anyString(), anyString())).thenReturn(true);
         service = new ThirdPartyImportService(
-                new FantasyProviderClientFactory(List.of(sleeperClient, espnClient)), userRepo, importRepo, SEASON);
+                new FantasyProviderClientFactory(List.of(sleeperClient, espnClient)), userRepo, importRepo, scheduleService, SEASON);
     }
 
     private static ImportedLeagueDto league(long externalId, String... playerIds) {
@@ -251,11 +256,55 @@ class ThirdPartyImportServiceTest {
     @Test
     void importAccount_usesConfiguredSeason() {
         ThirdPartyImportService nextYear = new ThirdPartyImportService(
-                new FantasyProviderClientFactory(List.of(sleeperClient)), userRepo, importRepo, 2027);
+                new FantasyProviderClientFactory(List.of(sleeperClient)), userRepo, importRepo, scheduleService, 2027);
         when(sleeperClient.fetchAccount(any(), eq(2027))).thenReturn(new ImportedAccountDto("me", List.of()));
 
         nextYear.importAccount(USER_ID, sleeper("zang173"));
 
         verify(sleeperClient).fetchAccount(any(), eq(2027));
+    }
+
+    // --- schedule ---
+
+    private static final UUID TEAM_1 = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+    private static final UUID TEAM_2 = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
+
+    private ImportedLeagueDto importOneSleeperLeague(List<ImportedGameDto> games) {
+        ImportedLeagueDto league = league(42L);
+        when(sleeperClient.fetchAccount(any(), eq(SEASON))).thenReturn(new ImportedAccountDto("me", List.of(league)));
+        when(importRepo.importLeague(any(), anyString(), anyString(), any(), anyMap())).thenReturn(7L);
+        when(sleeperClient.fetchSchedule(any(), eq(league))).thenReturn(games);
+        when(importRepo.teamIdsByProviderId(7L)).thenReturn(Map.of(1, TEAM_1, 2, TEAM_2));
+        return league;
+    }
+
+    @Test
+    void importAccount_storesTheLeaguesPairingsUnderOurTeamIds() {
+        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2), new ImportedGameDto(2, 2, null),
+                new ImportedGameDto(3, 1, 99)));     // team 99 wasn't imported (no owner)
+
+        service.importAccount(USER_ID, sleeper("zang173"));
+
+        verify(scheduleService).replacePairings(List.of(
+                new SchedulePairingDto(7L, SEASON, 1, TEAM_1, TEAM_2),
+                new SchedulePairingDto(7L, SEASON, 2, TEAM_2, null)));
+    }
+
+    @Test
+    void importAccount_scheduleFailure_stillImportsTheLeague() {
+        importOneSleeperLeague(List.of(new ImportedGameDto(1, 1, 2)));
+        when(scheduleService.replacePairings(anyList())).thenThrow(new IllegalArgumentException("bad pairing"));
+
+        assertThat(service.importAccount(USER_ID, sleeper("zang173"))).isEqualTo(new ImportResultDto(1, 0));
+    }
+
+    @Test
+    void importAccount_providerScheduleDown_stillImportsTheLeague() {
+        ImportedLeagueDto league = importOneSleeperLeague(List.of());
+        when(sleeperClient.fetchSchedule(any(), eq(league)))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Sleeper down"));
+
+        assertThat(service.importAccount(USER_ID, sleeper("zang173"))).isEqualTo(new ImportResultDto(1, 0));
+        verifyNoInteractions(scheduleService);
     }
 }

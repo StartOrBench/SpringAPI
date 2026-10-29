@@ -3,6 +3,7 @@ package com.example.StartOrBenchAPI.thirdparty;
 import com.example.StartOrBenchAPI.fantasy.ruleset.RosterConfig;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedAccountDto;
+import com.example.StartOrBenchAPI.thirdparty.dto.ImportedGameDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedLeagueDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedRosterPlayerDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportedTeamDto;
@@ -37,6 +38,8 @@ public class EspnClient implements FantasyProviderClient {
     private static final Logger log = LoggerFactory.getLogger(EspnClient.class);
     private static final String LEAGUE_URL = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}"
             + "/segments/0/leagues/{leagueId}?view=mTeam&view=mRoster&view=mSettings&view=mStatus";
+    private static final String SCHEDULE_URL = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/{season}"
+            + "/segments/0/leagues/{leagueId}?view=mMatchupScore";
 
     private static final int BENCH_SLOT = 20;
     private static final int IR_SLOT = 21;
@@ -102,6 +105,27 @@ public class EspnClient implements FantasyProviderClient {
         }
 
         return new ImportedAccountDto(swid, List.of(toLeague(league, request.espnLeagueId(), season)));
+    }
+
+    /** The whole season's schedule in one request; ESPN marks home and away itself. */
+    @Override
+    public List<ImportedGameDto> fetchSchedule(ImportRequestDto request, ImportedLeagueDto league) {
+        EspnSchedule body = restClient.get()
+                .uri(SCHEDULE_URL, league.season(), league.externalId())
+                .header(HttpHeaders.COOKIE, "SWID={" + normalizeSwid(request.swid()) + "}; espn_s2=" + request.espnS2().trim())
+                .retrieve()
+                .body(EspnSchedule.class);
+        return games(body == null || body.schedule() == null ? List.of() : body.schedule());
+    }
+
+    /** Regular-season entries (playoffTierType NONE) as games; a missing away side is a bye. */
+    static List<ImportedGameDto> games(List<ScheduleEntry> schedule) {
+        return schedule.stream()
+                .filter(e -> e.playoffTierType() == null || "NONE".equals(e.playoffTierType()))
+                .filter(e -> e.home() != null)
+                .map(e -> new ImportedGameDto(e.matchupPeriodId(), e.home().teamId(),
+                        e.away() == null ? null : e.away().teamId()))
+                .toList();
     }
 
     private static ResponseStatusException leagueNotFound(long leagueId, int season) {
@@ -237,4 +261,13 @@ public class EspnClient implements FantasyProviderClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record Entry(long playerId, int lineupSlotId) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record EspnSchedule(List<ScheduleEntry> schedule) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ScheduleEntry(int matchupPeriodId, String playoffTierType, Side home, Side away) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Side(int teamId) {}
 }

@@ -18,8 +18,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Writes from the Python pipeline for imported (Sleeper/ESPN) leagues: each week's pairings, then their points,
- * projected totals and results. Native (SOB) leagues are refused; their schedule and settlement belong to
+ * Writes for imported (Sleeper/ESPN) leagues: each week's pairings (from the pipeline and from POST /import), then
+ * their points and results (pipeline only). Native (SOB) leagues are refused; their schedule and settlement belong to
  * fantasy/season and fantasy/settlement. Both writes are all-or-nothing; a bad row throws IllegalArgumentException.
  */
 @Service
@@ -87,7 +87,7 @@ public class ImportedScheduleService {
         for (MatchupUpdateDto row : rows) {
             if (row.isEmpty()) {
                 throw new IllegalArgumentException("Row for matchup " + row.matchupId()
-                        + " must set points, projected points or a result");
+                        + " must set points or a result");
             }
         }
         return repo.updateMatchups(rows);

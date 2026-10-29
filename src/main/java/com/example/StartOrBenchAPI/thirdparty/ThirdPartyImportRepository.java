@@ -79,6 +79,16 @@ public class ThirdPartyImportRepository {
         return resolved;
     }
 
+    /** The league's provider team ids mapped to our user_team_ids. */
+    public Map<Integer, UUID> teamIdsByProviderId(long leagueId) {
+        Map<Integer, UUID> ids = new HashMap<>();
+        jdbc.query(sqlLoader.load("/thirdparty/teamIdsByProviderId.sql"),
+                        (rs, rowNum) -> Map.entry(rs.getInt("provider_team_id"), rs.getObject("user_team_id", UUID.class)),
+                        leagueId)
+                .forEach(e -> ids.put(e.getKey(), e.getValue()));
+        return ids;
+    }
+
     /**
      * Imports one league top-down in one transaction: seed the league (first time only, apart from filling in a
      * missing slot layout), relink the user,
