@@ -87,11 +87,26 @@ class SeasonServiceTest {
     }
 
     @Test
-    void reads_importedLeague_404() {
+    void standings_importedLeague_404() {
         when(seasonRepo.findLeague(LEAGUE)).thenReturn(Optional.of(league("sleeper", null, null)));
 
-        assertThatThrownBy(() -> service.matchups(LEAGUE, null)).satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
         assertThatThrownBy(() -> service.standings(LEAGUE)).satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void matchups_importedLeague_readsThePipelinesSchedule() {
+        when(seasonRepo.findLeague(LEAGUE)).thenReturn(Optional.of(league("sleeper", null, 8)));
+        when(seasonRepo.scheduleBounds(LEAGUE, 2026)).thenReturn(Optional.of(new int[]{1, 14}));
+
+        assertThat(service.matchups(LEAGUE, null).week()).isEqualTo(8);
+        verify(seasonRepo).findMatchups(LEAGUE, 2026, 8);
+    }
+
+    @Test
+    void matchups_missingLeague_404() {
+        when(seasonRepo.findLeague(LEAGUE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.matchups(LEAGUE, null)).satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
     }
 
     @Test

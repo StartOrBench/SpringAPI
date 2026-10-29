@@ -6,7 +6,10 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/** One game of a league week. Points and settledAt are null until the week is settled; result is P, H, A or T. */
+/**
+ * One game of a league week. Points and settledAt are null until the week is settled (imported leagues: points are
+ * live during games); projected totals are set only for imported leagues. result is P, H, A or T.
+ */
 public record MatchupDto(
         Long matchupId,
         UUID homeTeamId,
@@ -15,6 +18,8 @@ public record MatchupDto(
         String awayTeamName,
         BigDecimal homePoints,
         BigDecimal awayPoints,
+        BigDecimal homeProjected,
+        BigDecimal awayProjected,
         String result,
         OffsetDateTime settledAt
 ) {
@@ -26,6 +31,8 @@ public record MatchupDto(
             rs.getString("away_name"),
             rs.getBigDecimal("home_points"),
             rs.getBigDecimal("away_points"),
+            rs.getBigDecimal("home_projected"),
+            rs.getBigDecimal("away_projected"),
             rs.getString("result"),
             rs.getObject("settled_at", OffsetDateTime.class));
 }
