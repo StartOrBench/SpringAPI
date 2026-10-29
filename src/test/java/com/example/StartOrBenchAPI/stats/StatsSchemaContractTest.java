@@ -8,6 +8,7 @@ import com.example.StartOrBenchAPI.stats.season.dto.NflTeamSeasonStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflTeamWeeklyStatsDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import org.junit.jupiter.api.Test;
@@ -103,9 +104,31 @@ class StatsSchemaContractTest {
     @Test
     void fullWeeklyReadsSelectEveryColumnInOrder() throws Exception {
         List<String> columns = tableColumns("V13__create_nfl_player_weekly_stats.sql");
-        for (String file : List.of("allPlayerWeeklyStats.sql", "playerWeeklyStats.sql")) {
+        for (String file : List.of("allPlayerWeeklyStats.sql", "playerWeeklyStats.sql", "recentPlayerWeeklyStats.sql")) {
             assertThat(selected(read("sql/stats/weekly/" + file), "w")).as(file).startsWith(columns.toArray(String[]::new));
         }
+    }
+
+    @Test
+    void recentWeeklyMapperReadsEveryWeeklyColumnPlusPositionAndNameAndKeepsNulls() throws Exception {
+        List<String> asked = new ArrayList<>();
+
+        RecentWeeklyStatsDto dto = RecentWeeklyStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+
+        List<String> expected = new ArrayList<>(tableColumns("V13__create_nfl_player_weekly_stats.sql"));
+        expected.addAll(List.of("position", "full_name"));
+        assertThat(asked).containsExactlyElementsOf(expected);
+        assertThat(dto.stats().completions()).isNull();
+        assertThat(dto.position()).isNull();
+        assertThat(dto.fullName()).isNull();
+    }
+
+    @Test
+    void recentWeeklyReadSelectsPlayerInfoColumnsThatExistInV9() throws Exception {
+        String sql = read("sql/stats/weekly/recentPlayerWeeklyStats.sql");
+
+        assertThat(selected(sql, "p")).containsExactly("position", "full_name", "player_id", "position");
+        assertThat(tableColumns("V9__create_nfl_player_info.sql")).contains("player_id", "position", "full_name");
     }
 
     @Test

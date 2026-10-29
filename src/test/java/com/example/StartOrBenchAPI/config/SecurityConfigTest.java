@@ -1,5 +1,10 @@
 package com.example.StartOrBenchAPI.config;
 
+import java.util.UUID;
+import java.time.OffsetDateTime;
+import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
+import com.example.StartOrBenchAPI.stats.StatsFixtures;
+import com.example.StartOrBenchAPI.nflscores.dto.NflScoresDto;
 import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterController;
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleController;
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
@@ -147,7 +152,8 @@ class SecurityConfigTest {
                 "/players?name=mahomes", "/teams/KC", "/teams/KC/roster", "/stats/2025/playerStats/1",
                 "/stats/weekly/5/top_five", "/stats/weekly/2025/5/all", "/stats/weekly/2025/5/highest/QB",
                 "/stats/weekly/2025/5/live-points", "/defenses", "/defenses/KC", "/defenses/KC/weekly/2025/3",
-                "/defenses/fantasy/2025/5", "/nfl/scoreboard/today")) {
+                "/defenses/fantasy/2025/5", "/nfl/scoreboard/today", "/nfl/scoreboard/2025/5",
+                "/stats/weekly/2025/recent?beforeWeek=6")) {
             mockMvc.perform(anyMethod("GET", path)).andExpect(status().isForbidden());
         }
     }
@@ -171,6 +177,25 @@ class SecurityConfigTest {
         // the Python stats/ML service authenticates with a SERVICE token and may read stats with it
         mockMvc.perform(anyMethod("GET", "/defenses").header("Authorization", token("stats-service", "SERVICE")))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void recentWeeklyStatsAndScoreboardByWeek_userAndServiceTokens_get200WithData() throws Exception {
+        // the repositories are mocks that return empty lists (204) unless stubbed, so stub real rows to see a 200
+        when(weeklyStatsRepository.getRecentPlayerWeeklyStats(2025, 1, 5, null)).thenReturn(List.of(
+                new RecentWeeklyStatsDto(StatsFixtures.weekly(UUID.fromString(USER_ID), 2025, 5), "WR", "Test Receiver")));
+        when(nflScoresRepository.findByWeek(2025, 6)).thenReturn(List.of(
+                new NflScoresDto(1L, 2025, 6, OffsetDateTime.parse("2025-10-12T17:00Z"), "pre", "STATUS_SCHEDULED", 0,
+                        "15:00", "KC", 0, "LV", 0)));
+
+        for (String bearer : List.of(token(USER_ID, "USER"), token("stats-service", "SERVICE"))) {
+            mockMvc.perform(anyMethod("GET", "/stats/weekly/2025/recent?beforeWeek=6").header("Authorization", bearer))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].position").value("WR"));
+            mockMvc.perform(anyMethod("GET", "/nfl/scoreboard/2025/6").header("Authorization", bearer))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].home_team").value("KC"));
+        }
     }
 
     @Test

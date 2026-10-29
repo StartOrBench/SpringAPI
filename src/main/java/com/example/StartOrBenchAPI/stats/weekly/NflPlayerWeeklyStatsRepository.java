@@ -6,6 +6,7 @@ import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerPointsTrendDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerWeeklyStatsDto;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflWeeklyStatsSimplifiedDto;
+import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -86,6 +87,16 @@ public class NflPlayerWeeklyStatsRepository {
     public List<NflPlayerWeeklyStatsDto> getAllPlayerWeeklyStats(int season, int week) {
         String sql = sqlLoader.load("/stats/weekly/allPlayerWeeklyStats.sql");
         return jdbc.query(sql, NflPlayerWeeklyStatsDto.ROW_MAPPER, season, week);
+    }
+
+    /**
+     * Returns every REG weekly row of the season with week in [fromWeek, toWeek], joined to nfl_player_info for
+     * position and name, ordered by week then player. A null position means all positions; otherwise the match is
+     * case-insensitive.
+     */
+    public List<RecentWeeklyStatsDto> getRecentPlayerWeeklyStats(int season, int fromWeek, int toWeek, String position) {
+        String sql = sqlLoader.load("/stats/weekly/recentPlayerWeeklyStats.sql");
+        return jdbc.query(sql, RecentWeeklyStatsDto.ROW_MAPPER, season, fromWeek, toWeek, position, position);
     }
 
     /**

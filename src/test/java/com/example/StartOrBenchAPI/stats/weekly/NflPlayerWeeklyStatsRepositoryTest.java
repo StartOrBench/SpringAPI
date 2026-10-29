@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.stats.weekly;
 
+import com.example.StartOrBenchAPI.stats.weekly.dto.RecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
 import com.example.StartOrBenchAPI.stats.weekly.dto.NflPlayerLivePointsDto;
@@ -136,5 +137,25 @@ class NflPlayerWeeklyStatsRepositoryTest {
         verify(namedJdbc).batchUpdate(eq("LIVE"), batch.capture());
         assertThat(batch.getValue()[0].getValue("passingYards")).isEqualTo(288);
         assertThat(batch.getValue()[0].hasValue("passingEpa")).isFalse();          // live never sends nflverse-only columns
+    }
+
+    @Test
+    void getRecentPlayerWeeklyStats_bindsSeasonWindowAndPositionTwice() {
+        var row = new RecentWeeklyStatsDto(StatsFixtures.weekly(PLAYER_ID, 2026, 5), "WR", "Test Receiver");
+        when(sqlLoader.load("/stats/weekly/recentPlayerWeeklyStats.sql")).thenReturn("recent");
+        when(jdbc.query(eq("recent"), any(RowMapper.class), eq(2026), eq(1), eq(5), eq("WR"), eq("WR")))
+                .thenReturn(List.of(row));
+
+        assertThat(repo.getRecentPlayerWeeklyStats(2026, 1, 5, "WR")).containsExactly(row);
+    }
+
+    @Test
+    void getRecentPlayerWeeklyStats_nullPositionMeansAllPositions() {
+        when(sqlLoader.load("/stats/weekly/recentPlayerWeeklyStats.sql")).thenReturn("recent");
+        when(jdbc.query(eq("recent"), any(RowMapper.class), eq(2026), eq(2), eq(4), isNull(), isNull()))
+                .thenReturn(List.of());
+
+        assertThat(repo.getRecentPlayerWeeklyStats(2026, 2, 4, null)).isEmpty();
+        verify(jdbc).query(eq("recent"), any(RowMapper.class), eq(2026), eq(2), eq(4), isNull(), isNull());
     }
 }

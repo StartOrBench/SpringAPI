@@ -101,4 +101,16 @@ class NflScoresRepositoryTest {
         assertThat(sql.chars().filter(c -> c == ';').count()).isEqualTo(1);
         assertThat(sql).endsWith(";");
     }
+
+    @Test
+    void findByWeek_bindsSeasonAndWeekByName() {
+        ArgumentCaptor<SqlParameterSource> params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        var g = game(7L, 0);
+        when(namedJdbc.query(eq("/nflscores/findByWeek.sql"), params.capture(),
+                any(org.springframework.jdbc.core.RowMapper.class))).thenReturn(List.of(g));
+
+        assertThat(repo.findByWeek(2026, 5)).containsExactly(g);
+        assertThat(params.getValue().getValue("season")).isEqualTo(2026);
+        assertThat(params.getValue().getValue("week")).isEqualTo(5);
+    }
 }

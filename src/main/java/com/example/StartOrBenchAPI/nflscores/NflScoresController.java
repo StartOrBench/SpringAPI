@@ -54,4 +54,18 @@ public class NflScoresController {
         }
         return ResponseEntity.ok(games);
     }
+
+    /**
+     * GET /nfl/scoreboard/{season}/{week} — every game stored for that season/week (same shape as /today), ordered by
+     * kickoff, or 204 if the scoreboard holds none (the live job only stores weeks it has polled).
+     */
+    @GetMapping("/{season}/{week}")
+    public ResponseEntity<List<NflScoresDto>> getByWeek(@PathVariable int season, @PathVariable int week) {
+        List<NflScoresDto> games = repo.findByWeek(season, week);
+        if (games.isEmpty())
+        {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(games);
+    }
 }

@@ -1,5 +1,7 @@
 package com.example.StartOrBenchAPI.nflscores;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.anyInt;
 import com.example.StartOrBenchAPI.nflscores.dto.NflScoresDto;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
@@ -116,5 +118,37 @@ class NflScoresControllerTest {
         when(repo.findToday()).thenReturn(List.of());
 
         mockMvc.perform(get("/nfl/scoreboard/today")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void getByWeek_found_returns200WithGamesInRepositoryOrder() throws Exception {
+        when(repo.findByWeek(2026, 5)).thenReturn(List.of(
+                new NflScoresDto(1L, 2026, 5, OffsetDateTime.parse("2026-10-08T00:15Z"), "pre", "STATUS_SCHEDULED", 0,
+                        "15:00", "CLE", 0, "PIT", 0),
+                new NflScoresDto(2L, 2026, 5, OffsetDateTime.parse("2026-10-11T17:00Z"), "pre", "STATUS_SCHEDULED", 0,
+                        "15:00", "KC", 0, "LV", 0)));
+
+        mockMvc.perform(get("/nfl/scoreboard/2026/5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].gameid").value(1))
+                .andExpect(jsonPath("$[0].home_team").value("CLE"))
+                .andExpect(jsonPath("$[1].away_team").value("LV"));
+    }
+
+    @Test
+    void getByWeek_none_returns204() throws Exception {
+        when(repo.findByWeek(2026, 18)).thenReturn(List.of());
+
+        mockMvc.perform(get("/nfl/scoreboard/2026/18")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void getByWeek_doesNotCaptureTodayOrTheBatchPost() throws Exception {
+        when(repo.findToday()).thenReturn(List.of());
+
+        mockMvc.perform(get("/nfl/scoreboard/today")).andExpect(status().isNoContent());
+        verify(repo).findToday();
+        verify(repo, never()).findByWeek(anyInt(), anyInt());
     }
 }

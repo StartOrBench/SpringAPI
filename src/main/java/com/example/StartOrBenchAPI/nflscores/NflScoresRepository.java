@@ -53,4 +53,11 @@ public class NflScoresRepository {
         String sql = sqlLoader.load("/nflscores/findToday.sql");
         return namedJdbc.query(sql, NflScoresDto.ROW_MAPPER);
     }
+
+    /** All games of one season/week, ordered by kickoff; empty if the scoreboard holds none for that week. */
+    public List<NflScoresDto> findByWeek(int season, int week) {
+        String sql = sqlLoader.load("/nflscores/findByWeek.sql");
+        return namedJdbc.query(sql, new MapSqlParameterSource().addValue("season", season).addValue("week", week),
+                NflScoresDto.ROW_MAPPER);
+    }
 }
