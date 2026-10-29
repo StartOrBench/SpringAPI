@@ -1,5 +1,6 @@
 package com.example.StartOrBenchAPI.stats;
 
+import com.example.StartOrBenchAPI.mlservice.dto.MlRecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseFantasyStatsDto;
 import com.example.StartOrBenchAPI.nfldefenses.dto.NflDefenseLiveStatsDto;
 import com.example.StartOrBenchAPI.stats.season.dto.NflPlayerSeasonStatsDto;
@@ -106,6 +107,32 @@ class StatsSchemaContractTest {
         for (String file : List.of("allPlayerWeeklyStats.sql", "playerWeeklyStats.sql")) {
             assertThat(selected(read("sql/stats/weekly/" + file), "w")).as(file).startsWith(columns.toArray(String[]::new));
         }
+    }
+
+    @Test
+    void mlRecentWeeklyMapperReadsEveryWeeklyColumnPlusPositionAndNameAndKeepsNulls() throws Exception {
+        List<String> asked = new ArrayList<>();
+
+        MlRecentWeeklyStatsDto dto = MlRecentWeeklyStatsDto.ROW_MAPPER.mapRow(recordingResultSet(asked), 0);
+
+        List<String> expected = new ArrayList<>(tableColumns("V13__create_nfl_player_weekly_stats.sql"));
+        expected.addAll(List.of("position", "full_name"));
+        assertThat(asked).containsExactlyElementsOf(expected);
+        assertThat(dto.stats().completions()).isNull();
+        assertThat(dto.position()).isNull();
+        assertThat(dto.fullName()).isNull();
+    }
+
+    @Test
+    void mlRecentWeeklyReadSelectsEveryWeeklyColumnInOrderThenPlayerInfoColumnsThatExistInV9() throws Exception {
+        String sql = read("sql/mlservice/recentPlayerWeeklyStats.sql");
+        List<String> columns = tableColumns("V13__create_nfl_player_weekly_stats.sql");
+
+        assertThat(selected(sql, "w")).startsWith(columns.toArray(String[]::new));
+        assertThat(aliasesOf(sql, "nfl_player_weekly_stats")).containsExactly("w");
+        assertThat(columns).containsAll(selected(sql, "w"));
+        assertThat(tableColumns("V9__create_nfl_player_info.sql")).contains("player_id", "position", "full_name");
+        assertThat(selected(sql, "p")).contains("position", "full_name").doesNotContain("birthdate", "headshot_url");
     }
 
     @Test
