@@ -47,10 +47,10 @@ class NflPlayerRepositoryTest {
 
     @Test
     void findById_found_returnsPlayer() {
-        when(jdbc.query(anyString(), any(RowMapper.class), eq(PLAYER_ID)))
+        when(jdbc.query(anyString(), any(RowMapper.class), isNull(), eq(PLAYER_ID)))
                 .thenReturn(List.of(samplePlayer()));
 
-        Optional<NflPlayerSummaryDto> result = repo.findById(PLAYER_ID);
+        Optional<NflPlayerSummaryDto> result = repo.findById(PLAYER_ID, null);
 
         assertThat(result).isPresent();
         assertThat(result.get().id()).isEqualTo(PLAYER_ID);
@@ -61,10 +61,10 @@ class NflPlayerRepositoryTest {
     @Test
     void findById_notFound_returnsEmpty() {
         UUID unknown = UUID.fromString("00000000-0000-0000-0000-000000000099");
-        when(jdbc.query(anyString(), any(RowMapper.class), eq(unknown)))
+        when(jdbc.query(anyString(), any(RowMapper.class), isNull(), eq(unknown)))
                 .thenReturn(List.of());
 
-        Optional<NflPlayerSummaryDto> result = repo.findById(unknown);
+        Optional<NflPlayerSummaryDto> result = repo.findById(unknown, null);
 
         assertThat(result).isEmpty();
     }

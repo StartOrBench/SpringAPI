@@ -43,7 +43,7 @@ class NflPlayerControllerTest {
 
     @Test
     void getById_found_returns200() throws Exception {
-        when(repo.findById(PLAYER_ID)).thenReturn(Optional.of(samplePlayer()));
+        when(repo.findById(PLAYER_ID, null)).thenReturn(Optional.of(samplePlayer()));
 
         mockMvc.perform(get("/players/" + PLAYER_ID))
                 .andExpect(status().isOk())
@@ -54,7 +54,7 @@ class NflPlayerControllerTest {
     @Test
     void getById_notFound_returns404() throws Exception {
         UUID unknown = UUID.fromString("00000000-0000-0000-0000-000000000099");
-        when(repo.findById(unknown)).thenReturn(Optional.empty());
+        when(repo.findById(unknown, null)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/players/" + unknown))
                 .andExpect(status().isNotFound());

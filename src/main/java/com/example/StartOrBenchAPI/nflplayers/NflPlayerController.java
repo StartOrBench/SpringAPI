@@ -99,12 +99,18 @@ public class NflPlayerController {
     }
 
     /**
-     * GET /players/{playerId} — returns the player, or 404 if not found.
+     * GET /players/{playerId}?week={week} — returns the player, or 404 if not found.
      * Returns 400 automatically if the UUID format is invalid.
+     *
+     * @param week pins the returned projection to this week (e.g. a league's current_week, so
+     *             it agrees with a matchup total computed for that same week); omit for the
+     *             latest week with projections loaded.
      */
     @GetMapping("/{playerId}")
-    public ResponseEntity<NflPlayerSummaryDto> findById(@PathVariable UUID playerId) {
-        return repo.findById(playerId)
+    public ResponseEntity<NflPlayerSummaryDto> findById(
+            @PathVariable UUID playerId,
+            @RequestParam(required = false) Integer week) {
+        return repo.findById(playerId, week)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

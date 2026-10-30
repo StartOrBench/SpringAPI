@@ -43,10 +43,16 @@ public class NflPlayerRepository {
         return jdbc.query(sql, NflPlayerDto.ROW_MAPPER, position, size, offset);
     }
 
-    /** Returns the player matching the given UUID, or empty if not found. */
-    public Optional<NflPlayerSummaryDto> findById(UUID playerId) {
+    /**
+     * Returns the player matching the given UUID, or empty if not found.
+     *
+     * @param week pins {@code projectedFantasyPoints} to this week's projection (e.g. a league's
+     *             current_week, to agree with a matchup total computed for the same week); null
+     *             falls back to the latest week with projections loaded.
+     */
+    public Optional<NflPlayerSummaryDto> findById(UUID playerId, Integer week) {
         String sql = sqlLoader.load("/nflplayers/findById.sql");
-        return jdbc.query(sql, NflPlayerSummaryDto.ROW_MAPPER, playerId)
+        return jdbc.query(sql, NflPlayerSummaryDto.ROW_MAPPER, week, playerId)
                    .stream().findFirst();
     }
 
