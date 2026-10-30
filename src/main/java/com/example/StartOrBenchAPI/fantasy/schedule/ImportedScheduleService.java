@@ -1,6 +1,8 @@
 package com.example.StartOrBenchAPI.fantasy.schedule;
 
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleRepository.Pairing;
+import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleRepository.WeekHome;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.FinalScoreDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.MatchupUpdateDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import org.springframework.stereotype.Service;
@@ -91,6 +93,31 @@ public class ImportedScheduleService {
             }
         }
         return repo.updateMatchups(rows);
+    }
+
+    /**
+     * Stores finished games' points and result (H/A/T; a bye keeps P) for one imported league season, as POST /import
+     * does with the provider's history. Games not stored yet are skipped. Returns the number of games updated.
+     */
+    @Transactional
+    public int recordFinals(Long leagueId, int season, List<FinalScoreDto> finals) {
+        Map<WeekHome, Long> ids = repo.findMatchupIds(leagueId, season);
+        List<MatchupUpdateDto> rows = new ArrayList<>();
+        for (FinalScoreDto game : finals) {
+            Long matchupId = ids.get(new WeekHome(game.week(), game.home()));
+            if (matchupId != null) {
+                rows.add(new MatchupUpdateDto(matchupId, game.homePoints(), game.awayPoints(), result(game)));
+            }
+        }
+        return rows.isEmpty() ? 0 : repo.updateMatchups(rows);
+    }
+
+    private static String result(FinalScoreDto game) {
+        if (game.awayPoints() == null) {
+            return null;
+        }
+        int cmp = game.homePoints().compareTo(game.awayPoints());
+        return cmp == 0 ? "T" : cmp > 0 ? "H" : "A";
     }
 
     private Set<UUID> requireImportedTeams(Long leagueId) {

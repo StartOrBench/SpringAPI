@@ -170,8 +170,10 @@ provider account and imports its leagues:
 - After each league is written, its regular-season pairings are stored too (`FantasyProviderClient.fetchSchedule`
   → `ImportedScheduleService.replacePairings`), so matchups show right away. Sleeper: weeks `start_week` up to
   `playoff_week_start - 1`, one matchups call each, lower `roster_id` home; ESPN: one `mMatchupScore` request, its own
-  home/away. These mirror the pipeline's `fantasy_matchups.py` so its next run changes nothing. Best effort: a
-  schedule failure is logged and the league still counts as imported; final scores come from the pipeline.
+  home/away. Games the provider has already closed (Sleeper weeks up to `last_scored_leg`, ESPN `winner` set) also get
+  their points and result (`ImportedScheduleService.recordFinals`), so a league's history shows on import. These
+  mirror the pipeline's `fantasy_matchups.py` so its next run changes nothing. Best effort: a schedule failure is
+  logged and the league still counts as imported; the pipeline fills it in later.
 
 Outbound calls use `RestClient` with the shared `config/RestClientConfig` builder (explicit
 timeouts). Each provider implements `FantasyProviderClient` and is picked up by

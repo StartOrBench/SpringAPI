@@ -1,6 +1,8 @@
 package com.example.StartOrBenchAPI.fantasy.schedule;
 
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleRepository.Pairing;
+import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleRepository.WeekHome;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.FinalScoreDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.MatchupUpdateDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -166,5 +169,32 @@ class ImportedScheduleServiceTest {
         when(repo.updateMatchups(rows)).thenReturn(1);
 
         assertThat(service.updateMatchups(rows)).isEqualTo(1);
+    }
+
+    @Test
+    void recordFinals_setsPointsAndTheResultOfStoredGames() {
+        when(repo.findMatchupIds(LEAGUE, 2026)).thenReturn(Map.of(new WeekHome(1, A), 41L, new WeekHome(2, C), 42L,
+                new WeekHome(3, A), 43L));
+        when(repo.updateMatchups(any())).thenReturn(3);
+
+        service.recordFinals(LEAGUE, 2026, List.of(
+                new FinalScoreDto(1, A, new BigDecimal("120.5"), new BigDecimal("99")),
+                new FinalScoreDto(2, C, new BigDecimal("101.2"), null),                    // bye: no result
+                new FinalScoreDto(3, A, new BigDecimal("100"), new BigDecimal("100.00")),
+                new FinalScoreDto(4, A, new BigDecimal("1"), new BigDecimal("2"))));       // not stored: skipped
+
+        verify(repo).updateMatchups(List.of(
+                new MatchupUpdateDto(41L, new BigDecimal("120.5"), new BigDecimal("99"), "H"),
+                new MatchupUpdateDto(42L, new BigDecimal("101.2"), null, null),
+                new MatchupUpdateDto(43L, new BigDecimal("100"), new BigDecimal("100.00"), "T")));
+    }
+
+    @Test
+    void recordFinals_nothingStored_writesNothing() {
+        when(repo.findMatchupIds(LEAGUE, 2026)).thenReturn(Map.of());
+
+        assertThat(service.recordFinals(LEAGUE, 2026, List.of(
+                new FinalScoreDto(1, A, new BigDecimal("1"), new BigDecimal("2"))))).isZero();
+        verify(repo, never()).updateMatchups(any());
     }
 }

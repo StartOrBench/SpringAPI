@@ -1,6 +1,7 @@
 package com.example.StartOrBenchAPI.thirdparty;
 
 import com.example.StartOrBenchAPI.fantasy.schedule.ImportedScheduleService;
+import com.example.StartOrBenchAPI.fantasy.schedule.dto.FinalScoreDto;
 import com.example.StartOrBenchAPI.fantasy.schedule.dto.SchedulePairingDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportRequestDto;
 import com.example.StartOrBenchAPI.thirdparty.dto.ImportResultDto;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -95,25 +97,32 @@ public class ThirdPartyImportService {
     }
 
     /**
-     * Stores the league's regular-season pairings so its matchups show right away instead of after the pipeline's
-     * next matchups run. Best effort: a provider or write failure is logged and the league stays imported (the
-     * pipeline fills the schedule in later). Games with a team we didn't import (no owner) are left out.
+     * Stores the league's regular-season pairings, and the points and result of every game the provider has already
+     * closed, so its matchups and history show right away instead of after the pipeline's next matchups run. Best
+     * effort: a provider or write failure is logged and the league stays imported (the pipeline fills it in later).
+     * Games with a team we didn't import (no owner) are left out.
      */
     private void importSchedule(FantasyProviderClient client, ImportRequestDto request, long leagueId,
                                 ImportedLeagueDto league) {
         try {
-            List<ImportedGameDto> games = client.fetchSchedule(request, league);
             Map<Integer, UUID> teams = importRepo.teamIdsByProviderId(leagueId);
-            List<SchedulePairingDto> rows = games.stream()
+            List<ImportedGameDto> games = client.fetchSchedule(request, league).stream()
                     .filter(g -> teams.containsKey(g.homeTeamId())
                             && (g.awayTeamId() == null || teams.containsKey(g.awayTeamId())))
+                    .toList();
+            if (games.isEmpty()) {
+                return;
+            }
+            scheduleService.replacePairings(games.stream()
                     .map(g -> new SchedulePairingDto(leagueId, league.season(), g.week(), teams.get(g.homeTeamId()),
                             g.awayTeamId() == null ? null : teams.get(g.awayTeamId())))
-                    .toList();
-            if (!rows.isEmpty()) {
-                scheduleService.replacePairings(rows);
-            }
-            log.info("Imported {} games for league {}.", rows.size(), league.externalId());
+                    .toList());
+            int finals = scheduleService.recordFinals(leagueId, league.season(), games.stream()
+                    .filter(ImportedGameDto::finished)
+                    .map(g -> new FinalScoreDto(g.week(), teams.get(g.homeTeamId()), BigDecimal.valueOf(g.homePoints()),
+                            g.awayPoints() == null ? null : BigDecimal.valueOf(g.awayPoints())))
+                    .toList());
+            log.info("Imported {} games ({} finished) for league {}.", games.size(), finals, league.externalId());
         } catch (RuntimeException e) {
             log.warn("Couldn't import the schedule of league {}; the pipeline will fill it in: {}",
                     league.externalId(), e.getMessage());

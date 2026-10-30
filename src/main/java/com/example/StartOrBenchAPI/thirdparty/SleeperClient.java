@@ -111,7 +111,7 @@ public class SleeperClient implements FantasyProviderClient {
                 teams);
     }
 
-    /** Weeks start_week up to the week before playoff_week_start, one matchups call each. */
+    /** Weeks start_week up to the week before playoff_week_start, one matchups call each; up to last_scored_leg are final. */
     @Override
     public List<ImportedGameDto> fetchSchedule(ImportRequestDto request, ImportedLeagueDto league) {
         SleeperLeague info = get("/league/{leagueId}", new ParameterizedTypeReference<>() {}, league.externalId());
@@ -119,12 +119,13 @@ public class SleeperClient implements FantasyProviderClient {
         int first = settings == null || settings.startWeek() == null || settings.startWeek() == 0 ? 1 : settings.startWeek();
         int playoffs = settings == null || settings.playoffWeekStart() == null || settings.playoffWeekStart() == 0
                 ? 19 : settings.playoffWeekStart();
+        int scored = settings == null || settings.lastScoredLeg() == null ? 0 : settings.lastScoredLeg();
 
         List<ImportedGameDto> games = new ArrayList<>();
         for (int week = first; week < playoffs; week++) {
             List<SleeperMatchup> rows = get("/league/{leagueId}/matchups/{week}", new ParameterizedTypeReference<>() {},
                     league.externalId(), week);
-            games.addAll(pairings(week, rows == null ? List.of() : rows));
+            games.addAll(pairings(week, rows == null ? List.of() : rows, week <= scored));
         }
         return games;
     }
@@ -133,7 +134,7 @@ public class SleeperClient implements FantasyProviderClient {
      * One week's games. Sleeper pairs two rosters under one matchup_id and has no home side, so the lower roster_id
      * is home; a roster alone under its matchup_id has a bye, and a null matchup_id means no game.
      */
-    static List<ImportedGameDto> pairings(int week, List<SleeperMatchup> rows) {
+    static List<ImportedGameDto> pairings(int week, List<SleeperMatchup> rows, boolean finished) {
         Map<Integer, List<SleeperMatchup>> byMatchup = new TreeMap<>();
         for (SleeperMatchup row : rows) {
             if (row.matchupId() != null) {
@@ -143,8 +144,9 @@ public class SleeperClient implements FantasyProviderClient {
         List<ImportedGameDto> games = new ArrayList<>();
         for (List<SleeperMatchup> sides : byMatchup.values()) {
             sides.sort(Comparator.comparingInt(SleeperMatchup::rosterId));
-            games.add(new ImportedGameDto(week, sides.getFirst().rosterId(),
-                    sides.size() > 1 ? sides.get(1).rosterId() : null));
+            SleeperMatchup home = sides.getFirst(), away = sides.size() > 1 ? sides.get(1) : null;
+            games.add(new ImportedGameDto(week, home.rosterId(), away == null ? null : away.rosterId(), points(home),
+                    away == null ? null : points(away), finished));
         }
         return games;
     }
@@ -244,10 +246,16 @@ public class SleeperClient implements FantasyProviderClient {
             @JsonProperty("taxi_slots") Integer taxiSlots,
             Integer leg,
             @JsonProperty("start_week") Integer startWeek,
-            @JsonProperty("playoff_week_start") Integer playoffWeekStart) {}
+            @JsonProperty("playoff_week_start") Integer playoffWeekStart,
+            @JsonProperty("last_scored_leg") Integer lastScoredLeg) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record SleeperMatchup(@JsonProperty("roster_id") int rosterId, @JsonProperty("matchup_id") Integer matchupId) {}
+    record SleeperMatchup(@JsonProperty("roster_id") int rosterId, @JsonProperty("matchup_id") Integer matchupId,
+                          Double points) {}
+
+    private static double points(SleeperMatchup side) {
+        return side.points() == null ? 0 : side.points();
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record SleeperRoster(

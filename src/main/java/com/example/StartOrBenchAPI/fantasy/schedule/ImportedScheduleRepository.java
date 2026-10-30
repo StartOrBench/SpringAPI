@@ -9,8 +9,10 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -60,6 +62,19 @@ public class ImportedScheduleRepository {
     public void insertPairing(long scheduleId, UUID home, UUID away) {
         jdbc.update(sqlLoader.load("/fantasy/schedule/insertPairing.sql"), scheduleId, home, away);
     }
+
+    /** (week, home) -> matchup_id for every stored game of the league's season. */
+    public Map<WeekHome, Long> findMatchupIds(Long leagueId, int season) {
+        Map<WeekHome, Long> ids = new HashMap<>();
+        jdbc.query(sqlLoader.load("/fantasy/schedule/findMatchupIds.sql"), (rs, i) -> Map.entry(
+                        new WeekHome(rs.getInt("week"), rs.getObject("home", UUID.class)), rs.getLong("matchup_id")),
+                        leagueId, season)
+                .forEach(e -> ids.put(e.getKey(), e.getValue()));
+        return ids;
+    }
+
+    /** A game's key within a league season. */
+    public record WeekHome(int week, UUID home) {}
 
     /** Returns the number of matchups updated; an unknown or native league's matchup updates none. */
     public int updateMatchups(List<MatchupUpdateDto> rows) {

@@ -244,19 +244,22 @@ class SleeperClientTest {
     @Test
     void fetchSchedule_readsTheRegularSeasonWeeksAndPairsByMatchupId() {
         respond(BASE + "/league/" + DYNASTY, """
-                {"league_id":"%s","settings":{"start_week":1,"playoff_week_start":3}}""".formatted(DYNASTY));
+                {"league_id":"%s","settings":{"start_week":1,"playoff_week_start":3,"last_scored_leg":1}}"""
+                .formatted(DYNASTY));
         respond(BASE + "/league/" + DYNASTY + "/matchups/1", """
-                [{"roster_id":4,"matchup_id":1},{"roster_id":2,"matchup_id":2},
-                 {"roster_id":1,"matchup_id":1},{"roster_id":3,"matchup_id":2}]""");
+                [{"roster_id":4,"matchup_id":1,"points":90.2},{"roster_id":2,"matchup_id":2,"points":101.0},
+                 {"roster_id":1,"matchup_id":1,"points":110.4},{"roster_id":3,"matchup_id":2,"points":99.9}]""");
         respond(BASE + "/league/" + DYNASTY + "/matchups/2", """
-                [{"roster_id":1,"matchup_id":1},{"roster_id":2,"matchup_id":null},{"roster_id":3,"matchup_id":2}]""");
+                [{"roster_id":1,"matchup_id":1,"points":12.5},{"roster_id":2,"matchup_id":null},
+                 {"roster_id":3,"matchup_id":2}]""");
 
         List<ImportedGameDto> games = client.fetchSchedule(request("zang173"), dynasty());
 
-        // week 2: roster 2 has no game, roster 3 is alone under matchup 2 (a bye); no request for playoff week 3
+        // week 1 is scored (final); week 2: roster 2 has no game, roster 3 is alone under matchup 2 (a bye);
+        // no request for playoff week 3
         assertThat(games).containsExactly(
-                new ImportedGameDto(1, 1, 4), new ImportedGameDto(1, 2, 3),
-                new ImportedGameDto(2, 1, null), new ImportedGameDto(2, 3, null));
+                new ImportedGameDto(1, 1, 4, 110.4, 90.2, true), new ImportedGameDto(1, 2, 3, 101.0, 99.9, true),
+                new ImportedGameDto(2, 1, null, 12.5, null, false), new ImportedGameDto(2, 3, null, 0, null, false));
         server.verify();
     }
 

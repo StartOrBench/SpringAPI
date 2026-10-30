@@ -118,13 +118,15 @@ public class EspnClient implements FantasyProviderClient {
         return games(body == null || body.schedule() == null ? List.of() : body.schedule());
     }
 
-    /** Regular-season entries (playoffTierType NONE) as games; a missing away side is a bye. */
+    /** Regular-season entries (playoffTierType NONE) as games; a missing away side is a bye; decided once winner is set. */
     static List<ImportedGameDto> games(List<ScheduleEntry> schedule) {
         return schedule.stream()
                 .filter(e -> e.playoffTierType() == null || "NONE".equals(e.playoffTierType()))
                 .filter(e -> e.home() != null)
                 .map(e -> new ImportedGameDto(e.matchupPeriodId(), e.home().teamId(),
-                        e.away() == null ? null : e.away().teamId()))
+                        e.away() == null ? null : e.away().teamId(), e.home().points(),
+                        e.away() == null ? null : e.away().points(),
+                        e.winner() != null && !"UNDECIDED".equals(e.winner())))
                 .toList();
     }
 
@@ -266,8 +268,12 @@ public class EspnClient implements FantasyProviderClient {
     private record EspnSchedule(List<ScheduleEntry> schedule) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ScheduleEntry(int matchupPeriodId, String playoffTierType, Side home, Side away) {}
+    record ScheduleEntry(int matchupPeriodId, String playoffTierType, String winner, Side home, Side away) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Side(int teamId) {}
+    record Side(int teamId, Double totalPoints) {
+        double points() {
+            return totalPoints == null ? 0 : totalPoints;
+        }
+    }
 }

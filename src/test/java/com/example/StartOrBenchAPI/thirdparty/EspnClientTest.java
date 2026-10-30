@@ -213,14 +213,17 @@ class EspnClientTest {
                 .andExpect(header(HttpHeaders.COOKIE, "SWID={" + NORMALIZED_SWID + "}; espn_s2=s2cookie"))
                 .andRespond(withSuccess("""
                         {"schedule":[
-                          {"matchupPeriodId":1,"playoffTierType":"NONE","home":{"teamId":2},"away":{"teamId":3}},
-                          {"matchupPeriodId":2,"playoffTierType":"NONE","home":{"teamId":4}},
+                          {"matchupPeriodId":1,"playoffTierType":"NONE","winner":"HOME",
+                           "home":{"teamId":2,"totalPoints":140.96},"away":{"teamId":3,"totalPoints":130.32}},
+                          {"matchupPeriodId":2,"playoffTierType":"NONE","winner":"UNDECIDED",
+                           "home":{"teamId":4,"totalPoints":0.0}},
                           {"matchupPeriodId":15,"playoffTierType":"WINNERS_BRACKET","home":{"teamId":1},"away":{"teamId":2}}
                         ]}""", MediaType.APPLICATION_JSON));
         ImportedLeagueDto league = new ImportedLeagueDto(123456L, "L", 2026, 15, 4, 8, 0L, null, List.of());
 
         List<ImportedGameDto> games = client.fetchSchedule(request(123456L, SWID, "s2cookie"), league);
 
-        assertThat(games).containsExactly(new ImportedGameDto(1, 2, 3), new ImportedGameDto(2, 4, null));
+        assertThat(games).containsExactly(new ImportedGameDto(1, 2, 3, 140.96, 130.32, true),
+                new ImportedGameDto(2, 4, null, 0, null, false));
     }
 }
