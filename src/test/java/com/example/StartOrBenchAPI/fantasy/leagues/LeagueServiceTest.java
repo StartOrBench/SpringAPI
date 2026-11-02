@@ -16,12 +16,16 @@ import com.example.StartOrBenchAPI.fantasy.ruleset.enums.ScoringPreset;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.Visibility;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.TeamInfoRepository;
 import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.JoinCodeDto;
+import com.example.StartOrBenchAPI.users.UserRepository;
+import com.example.StartOrBenchAPI.users.dto.UserDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -56,15 +60,19 @@ class LeagueServiceTest {
     @Mock
     private DraftRepository draftRepo;
 
+    @Mock
+    private UserRepository userRepo;
+
     private LeagueService service;
 
     private static final UUID COMMISSIONER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID TEAM_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final UUID JOINER_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final Timestamp NOW = Timestamp.from(Instant.now());
 
     @BeforeEach
     void setUp() {
-        service = new LeagueService(leagueRepo, teamInfoRepo, scoringEngine, eventRepo, draftRepo);
+        service = new LeagueService(leagueRepo, teamInfoRepo, scoringEngine, eventRepo, draftRepo, userRepo);
     }
 
     private CreateLeagueDto request() {
@@ -280,5 +288,152 @@ class LeagueServiceTest {
         when(leagueRepo.updateLeague(org.mockito.ArgumentMatchers.eq(42L), any())).thenReturn(Optional.of(league()));
 
         assertThat(service.updateLeague(42L, update("New Name", null, null, null))).isNotNull();
+    }
+
+    // ---- join code ----
+
+    @Test
+    void createOrRotateJoinCode_generatesAndSavesAnEightCharCode() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+
+        JoinCodeDto result = service.createOrRotateJoinCode(42L);
+
+        assertThat(result.joinCode()).hasSize(8);
+        verify(leagueRepo).setJoinCode(42L, result.joinCode());
+    }
+
+    @Test
+    void createOrRotateJoinCode_retriesOnCollision() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        org.mockito.Mockito.doThrow(new DuplicateKeyException("dup"))
+                .doNothing()
+                .when(leagueRepo).setJoinCode(eq(42L), any());
+
+        JoinCodeDto result = service.createOrRotateJoinCode(42L);
+
+        assertThat(result.joinCode()).hasSize(8);
+        verify(leagueRepo, org.mockito.Mockito.times(2)).setJoinCode(eq(42L), any());
+    }
+
+    @Test
+    void createOrRotateJoinCode_noSuchLeague_404() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.createOrRotateJoinCode(42L))
+                .satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void createOrRotateJoinCode_importedLeague_409() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("sleeper", null)));
+
+        assertThatThrownBy(() -> service.createOrRotateJoinCode(42L))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(leagueRepo, never()).setJoinCode(any(), any());
+    }
+
+    @Test
+    void getJoinCode_returnsStoredCode() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        when(leagueRepo.findJoinCode(42L)).thenReturn(Optional.of("ABCD2345"));
+
+        assertThat(service.getJoinCode(42L).joinCode()).isEqualTo("ABCD2345");
+    }
+
+    @Test
+    void getJoinCode_noneSet_returnsNull() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+        when(leagueRepo.findJoinCode(42L)).thenReturn(Optional.empty());
+
+        assertThat(service.getJoinCode(42L).joinCode()).isNull();
+    }
+
+    @Test
+    void getJoinCode_noSuchLeague_404() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getJoinCode(42L))
+                .satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void clearJoinCode_ok() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.of(leagueWith("SOB", null)));
+
+        service.clearJoinCode(42L);
+
+        verify(leagueRepo).clearJoinCode(42L);
+    }
+
+    @Test
+    void clearJoinCode_noSuchLeague_404() {
+        when(leagueRepo.findById(42L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.clearJoinCode(42L))
+                .satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
+        verify(leagueRepo, never()).clearJoinCode(any());
+    }
+
+    // ---- join by code ----
+
+    @Test
+    void joinByCode_success_createsTeamAndRecordsEvent() {
+        when(leagueRepo.findLeagueIdByJoinCode("ABCD2345")).thenReturn(Optional.of(42L));
+        when(leagueRepo.lockNumTeams(42L)).thenReturn(Optional.of(12));
+        when(teamInfoRepo.isLeagueMember(JOINER_ID, 42L)).thenReturn(false);
+        when(leagueRepo.countTeams(42L)).thenReturn(5);
+        when(teamInfoRepo.createTeam(42L, JOINER_ID, "New Team")).thenReturn(Optional.of(
+                new TeamInfoDto(TEAM_ID, JOINER_ID, 42L, BigDecimal.ZERO, 0, 0, "New Team", "joiner")));
+        when(userRepo.findById(JOINER_ID)).thenReturn(Optional.of(
+                new UserDto(JOINER_ID, "j@x.com", "J", "Oiner", "joiner", "hash", NOW, NOW)));
+
+        TeamInfoDto team = service.joinByCode(JOINER_ID, " abcd2345 ", "  New Team  ");
+
+        assertThat(team.teamName()).isEqualTo("New Team");
+        verify(teamInfoRepo).createTeam(42L, JOINER_ID, "New Team");
+        verify(eventRepo).record(eq(42L), eq(LeagueEventType.MEMBER_JOINED), eq(JOINER_ID),
+                eq(JOINER_ID), eq(false), any());
+    }
+
+    @Test
+    void joinByCode_unknownCode_404() {
+        when(leagueRepo.findLeagueIdByJoinCode("BADCODE1")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.joinByCode(JOINER_ID, "badcode1", "Team"))
+                .satisfies(t -> assertStatus(t, HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void joinByCode_draftStarted_409() {
+        when(leagueRepo.findLeagueIdByJoinCode("ABCD2345")).thenReturn(Optional.of(42L));
+        when(leagueRepo.lockNumTeams(42L)).thenReturn(Optional.of(12));
+        when(draftRepo.isDraftStarted(42L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.joinByCode(JOINER_ID, "ABCD2345", "Team"))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(teamInfoRepo, never()).createTeam(any(), any(), any());
+    }
+
+    @Test
+    void joinByCode_alreadyMember_409() {
+        when(leagueRepo.findLeagueIdByJoinCode("ABCD2345")).thenReturn(Optional.of(42L));
+        when(leagueRepo.lockNumTeams(42L)).thenReturn(Optional.of(12));
+        when(teamInfoRepo.isLeagueMember(JOINER_ID, 42L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.joinByCode(JOINER_ID, "ABCD2345", "Team"))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(teamInfoRepo, never()).createTeam(any(), any(), any());
+    }
+
+    @Test
+    void joinByCode_full_409() {
+        when(leagueRepo.findLeagueIdByJoinCode("ABCD2345")).thenReturn(Optional.of(42L));
+        when(leagueRepo.lockNumTeams(42L)).thenReturn(Optional.of(12));
+        when(teamInfoRepo.isLeagueMember(JOINER_ID, 42L)).thenReturn(false);
+        when(leagueRepo.countTeams(42L)).thenReturn(12);
+
+        assertThatThrownBy(() -> service.joinByCode(JOINER_ID, "ABCD2345", "Team"))
+                .satisfies(t -> assertStatus(t, HttpStatus.CONFLICT));
+        verify(teamInfoRepo, never()).createTeam(any(), any(), any());
     }
 }

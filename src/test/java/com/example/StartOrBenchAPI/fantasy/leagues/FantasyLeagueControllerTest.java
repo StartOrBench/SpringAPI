@@ -1,8 +1,11 @@
 package com.example.StartOrBenchAPI.fantasy.leagues;
 
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.FantasyLeagueDto;
+import com.example.StartOrBenchAPI.fantasy.leagues.dto.JoinCodeDto;
 import com.example.StartOrBenchAPI.fantasy.leagues.dto.UpdateLeagueDto;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.JoinPolicy;
+import com.example.StartOrBenchAPI.fantasy.teamsinfo.dto.TeamInfoDto;
+import java.math.BigDecimal;
 import com.example.StartOrBenchAPI.fantasy.ruleset.enums.Visibility;
 import com.example.StartOrBenchAPI.security.JwtUtil;
 import org.junit.jupiter.api.Test;
@@ -196,5 +199,80 @@ class FantasyLeagueControllerTest {
 
         mockMvc.perform(delete("/fantasy/leagues/99"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createJoinCode_returnsCode() throws Exception {
+        when(service.createOrRotateJoinCode(1L)).thenReturn(new JoinCodeDto("ABCD2345"));
+
+        mockMvc.perform(post("/fantasy/leagues/1/join-code"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.joinCode").value("ABCD2345"));
+    }
+
+    @Test
+    void getJoinCode_noneSet_returnsNullField() throws Exception {
+        when(service.getJoinCode(1L)).thenReturn(new JoinCodeDto(null));
+
+        mockMvc.perform(get("/fantasy/leagues/1/join-code"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.joinCode").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void clearJoinCode_returns204() throws Exception {
+        mockMvc.perform(delete("/fantasy/leagues/1/join-code"))
+                .andExpect(status().isNoContent());
+
+        verify(service).clearJoinCode(1L);
+    }
+
+    @Test
+    void joinByCode_validRequest_returnsTeam() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(COMMISSIONER_ID.toString(), null));
+        try {
+            when(service.joinByCode(COMMISSIONER_ID, "ABCD2345", "My Team")).thenReturn(
+                    new TeamInfoDto(UUID.randomUUID(), COMMISSIONER_ID, 1L, BigDecimal.ZERO, 0, 0, "My Team", "me"));
+
+            mockMvc.perform(post("/fantasy/leagues/join")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\": \"ABCD2345\", \"teamName\": \"My Team\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.teamName").value("My Team"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void joinByCode_blankCode_returns400() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(COMMISSIONER_ID.toString(), null));
+        try {
+            mockMvc.perform(post("/fantasy/leagues/join")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\": \"\", \"teamName\": \"My Team\"}"))
+                    .andExpect(status().isBadRequest());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void joinByCode_serviceRejects_passesThroughStatus() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(COMMISSIONER_ID.toString(), null));
+        try {
+            when(service.joinByCode(any(), any(), any()))
+                    .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid invite code"));
+
+            mockMvc.perform(post("/fantasy/leagues/join")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"code\": \"BADCODE1\", \"teamName\": \"My Team\"}"))
+                    .andExpect(status().isNotFound());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }

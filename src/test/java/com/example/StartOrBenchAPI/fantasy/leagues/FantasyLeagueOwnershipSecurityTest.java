@@ -21,6 +21,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -128,6 +130,66 @@ class FantasyLeagueOwnershipSecurityTest {
     @Test
     void delete_noToken_rejected() throws Exception {
         mockMvc.perform(delete("/fantasy/leagues/7")).andExpect(status().is4xxClientError());
+
+        verifyNoInteractions(service);
+    }
+
+    // ---- /fantasy/leagues/{leagueId}/join-code ----
+
+    @Test
+    void joinCode_commissioner_allowed() throws Exception {
+        when(fantasyLeagueRepository.isCommissioner(7L, COMMISSIONER)).thenReturn(true);
+
+        mockMvc.perform(post("/fantasy/leagues/7/join-code").header("Authorization", token(COMMISSIONER, "USER")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/fantasy/leagues/7/join-code").header("Authorization", token(COMMISSIONER, "USER")))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/fantasy/leagues/7/join-code").header("Authorization", token(COMMISSIONER, "USER")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void joinCode_otherUser_forbidden() throws Exception {
+        when(fantasyLeagueRepository.isCommissioner(7L, OTHER_USER)).thenReturn(false);
+
+        mockMvc.perform(post("/fantasy/leagues/7/join-code").header("Authorization", token(OTHER_USER, "USER")))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void joinCode_admin_allowedEvenIfNotCommissioner() throws Exception {
+        when(fantasyLeagueRepository.isCommissioner(7L, OTHER_USER)).thenReturn(false);
+
+        mockMvc.perform(post("/fantasy/leagues/7/join-code").header("Authorization", token(OTHER_USER, "ADMIN")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void joinCode_noToken_rejected() throws Exception {
+        mockMvc.perform(post("/fantasy/leagues/7/join-code")).andExpect(status().is4xxClientError());
+
+        verifyNoInteractions(service);
+    }
+
+    // ---- POST /fantasy/leagues/join ----
+
+    @Test
+    void joinByCode_anySignedInUserReachesTheService() throws Exception {
+        mockMvc.perform(post("/fantasy/leagues/join").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"ABCD2345\", \"teamName\": \"My Team\"}")
+                        .header("Authorization", token(OTHER_USER, "USER")))
+                .andExpect(status().isOk());
+
+        verify(service).joinByCode(OTHER_USER, "ABCD2345", "My Team");
+    }
+
+    @Test
+    void joinByCode_noToken_rejected() throws Exception {
+        mockMvc.perform(post("/fantasy/leagues/join").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\": \"ABCD2345\", \"teamName\": \"My Team\"}"))
+                .andExpect(status().is4xxClientError());
 
         verifyNoInteractions(service);
     }

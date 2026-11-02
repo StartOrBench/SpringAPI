@@ -116,6 +116,40 @@ public class FantasyLeagueRepository {
         return jdbc.update(sql, leagueId) > 0;
     }
 
+    /** Sets (or rotates) the league's shareable join code. */
+    public void setJoinCode(Long leagueId, String joinCode) {
+        String sql = sqlLoader.load("/fantasy/leagues/setJoinCode.sql");
+        jdbc.update(sql, joinCode, leagueId);
+    }
+
+    /** Clears the league's join code, disabling code-based joining. */
+    public void clearJoinCode(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/leagues/clearJoinCode.sql");
+        jdbc.update(sql, leagueId);
+    }
+
+    /** The league's current join code, or empty if none is set. */
+    public Optional<String> findJoinCode(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/leagues/findJoinCode.sql");
+        return jdbc.query(sql, rs -> rs.next() ? Optional.ofNullable(rs.getString("join_code")) : Optional.empty(),
+                leagueId);
+    }
+
+    /** The id of the league with this join code, or empty if no league has it. */
+    public Optional<Long> findLeagueIdByJoinCode(String joinCode) {
+        String sql = sqlLoader.load("/fantasy/leagues/findLeagueIdByJoinCode.sql");
+        return jdbc.query(sql, (rs, rowNum) -> rs.getLong("league_id"), joinCode).stream().findFirst();
+    }
+
+    /**
+     * Row-locks the league and returns its num_teams, so concurrent joins-by-code for one league run
+     * one at a time and can't both take the last slot. Empty if the league no longer exists.
+     */
+    public Optional<Integer> lockNumTeams(Long leagueId) {
+        String sql = sqlLoader.load("/fantasy/leagues/lockNumTeams.sql");
+        return jdbc.queryForList(sql, Integer.class, leagueId).stream().findFirst();
+    }
+
     // Invite new player to League
 
     // propose trade
