@@ -37,6 +37,9 @@ class PlayerPoolIT extends PostgresIT {
     private static UUID defKc;
     private static long league;
     private static long otherLeague;
+    private static UUID mine;
+    private static UUID theirs;
+    private static UUID elsewhere;
 
     @BeforeAll
     static void seed() {
@@ -83,9 +86,9 @@ class PlayerPoolIT extends PostgresIT {
 
         league = league(-1);
         otherLeague = league(-2);
-        UUID mine = team(league, 1);
-        UUID theirs = team(league, 2);
-        UUID elsewhere = team(otherLeague, 1);
+        mine = team(league, 1);
+        theirs = team(league, 2);
+        elsewhere = team(otherLeague, 1);
         jdbc.update("insert into fantasy_rosters (roster_id, player_id, is_starter) values (?, ?, true)", mine, qb);
         jdbc.update("insert into fantasy_rosters (roster_id, def_id, is_starter) values (?, ?, false)", theirs, defKc);
         jdbc.update("insert into fantasy_rosters (roster_id, player_id, is_starter) values (?, ?, true)", elsewhere, kicker);
@@ -177,8 +180,8 @@ class PlayerPoolIT extends PostgresIT {
         List<RosteredAssetDto> assets = rosterRepo.findAssetsByLeagueId(league);
 
         assertThat(assets).containsExactlyInAnyOrder(
-                new RosteredAssetDto(qb, null),
-                new RosteredAssetDto(null, defKc));
+                new RosteredAssetDto(qb, null, mine),
+                new RosteredAssetDto(null, defKc, theirs));
         assertThat(rosterRepo.findAssetsByLeagueId(otherLeague)).extracting(RosteredAssetDto::playerId).containsExactly(kicker);
     }
 }
