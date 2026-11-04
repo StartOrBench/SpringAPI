@@ -127,12 +127,13 @@ class FantasyRosterControllerTest {
     void getAssetsByLeagueId_returnsEveryRosteredPlayerAndDefense() throws Exception {
         UUID def = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
         when(repo.findAssetsByLeagueId(42L)).thenReturn(List.of(
-                new RosteredAssetDto(PLAYER_ID, null),
-                new RosteredAssetDto(null, def)));
+                new RosteredAssetDto(PLAYER_ID, null, ROSTER_ID),
+                new RosteredAssetDto(null, def, ROSTER_ID)));
 
         mockMvc.perform(get("/fantasy/rosters").param("leagueId", "42"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID.toString()))
+                .andExpect(jsonPath("$[0].rosterId").value(ROSTER_ID.toString()))
                 .andExpect(jsonPath("$[1].defId").value(def.toString()));
     }
 
