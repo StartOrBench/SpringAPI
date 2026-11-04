@@ -78,7 +78,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/fantasy/rosters/batch", "/fantasy/teams/standings/batch",
                         "/nfl/scoreboard/batch", "/stats/weekly/*/batch", "/stats/season/*/batch",
                         "/stats/weekly/team/*/batch", "/stats/season/team/*/batch",
-                        "/stats/weekly/defense/live/batch", "/fantasy/schedule/batch").hasRole("SERVICE")
+                        "/stats/weekly/defense/live/batch", "/fantasy/schedule/batch", "/players/batch").hasRole("SERVICE")
                 // Imported leagues' matchup points / projections, from the same pipeline.
                 .requestMatchers(HttpMethod.PUT, "/fantasy/schedule/matchups/batch").hasRole("SERVICE")
                 // Weekly settlement of native leagues, called by the pipeline's settle_week job. It scores and advances

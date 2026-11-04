@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -28,6 +29,9 @@ class NflPlayerRepositoryTest {
     @Mock
     private SqlLoader sqlLoader;
 
+    @Mock
+    private NamedParameterJdbcTemplate namedJdbc;
+
     private NflPlayerRepository repo;
 
     private static final UUID PLAYER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -35,7 +39,7 @@ class NflPlayerRepositoryTest {
     @BeforeEach
     void setUp() {
         when(sqlLoader.load(anyString())).thenReturn("");
-        repo = new NflPlayerRepository(jdbc, sqlLoader);
+        repo = new NflPlayerRepository(jdbc, sqlLoader, namedJdbc);
     }
 
     private NflPlayerSummaryDto samplePlayer() {

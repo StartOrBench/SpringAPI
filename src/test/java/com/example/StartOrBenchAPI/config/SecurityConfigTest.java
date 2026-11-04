@@ -5,6 +5,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import java.util.UUID;
 import java.time.OffsetDateTime;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
+import com.example.StartOrBenchAPI.nflplayers.NflPlayerController;
+import com.example.StartOrBenchAPI.nflplayers.NflPlayerRepository;
+import com.example.StartOrBenchAPI.nflplayers.NflPlayerService;
 import com.example.StartOrBenchAPI.nflscores.dto.NflScoresDto;
 import com.example.StartOrBenchAPI.mlservice.dto.MlRecentWeeklyStatsDto;
 import com.example.StartOrBenchAPI.mlservice.MlServiceRepository;
@@ -66,7 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class,
         NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class,
         NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class, NflDefenseStatsController.class,
-        ImportedScheduleController.class, MlServiceController.class})
+        ImportedScheduleController.class, MlServiceController.class, NflPlayerController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -94,6 +97,8 @@ class SecurityConfigTest {
     @MockitoBean private NflDefenseService defenseService;
     @MockitoBean private ImportedScheduleService scheduleService;
     @MockitoBean private MlServiceRepository mlServiceRepository;
+    @MockitoBean private NflPlayerRepository playerRepository;
+    @MockitoBean private NflPlayerService playerService;
     @Autowired @Qualifier("requestMappingHandlerMapping") private RequestMappingHandlerMapping handlerMapping;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
@@ -109,6 +114,7 @@ class SecurityConfigTest {
         when(teamWeeklyStatsService.upsertStats(anyList())).thenReturn(1);
         when(teamSeasonStatsService.upsertStats(anyList())).thenReturn(1);
         when(defenseService.upsertLiveStats(anyList())).thenReturn(1);
+        when(playerService.upsertPlayers(anyList())).thenReturn(1);
         when(scheduleService.replacePairings(anyList())).thenReturn(1);
         when(scheduleService.updateMatchups(anyList())).thenReturn(1);
     }
@@ -432,6 +438,36 @@ class SecurityConfigTest {
         mockMvc.perform(statsBatch(path))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(weeklyStatsService, seasonStatsService, teamWeeklyStatsService, teamSeasonStatsService, defenseService);
+    }
+
+    // ---- POST /players/batch ----
+
+    private MockHttpServletRequestBuilder playersBatch() {
+        return post("/players/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"gsis_id\":\"00-0033873\",\"team_key\":\"KC\"}]");
+    }
+
+    @Test
+    void playersBatch_serviceToken_returns200() throws Exception {
+        mockMvc.perform(playersBatch().header("Authorization", token("stats-service", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"USER", "ADMIN"})
+    void playersBatch_userOrAdminToken_returns403(String role) throws Exception {
+        mockMvc.perform(playersBatch().header("Authorization", token(USER_ID, role)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(playerService);
+    }
+
+    @Test
+    void playersBatch_noToken_returns403() throws Exception {
+        mockMvc.perform(playersBatch())
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(playerService);
     }
 
     // ---- POST /fantasy/schedule/batch, PUT /fantasy/schedule/matchups/batch ----
