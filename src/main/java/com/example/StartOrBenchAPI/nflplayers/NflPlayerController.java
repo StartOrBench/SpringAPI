@@ -4,7 +4,10 @@ package com.example.StartOrBenchAPI.nflplayers;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
 import com.example.StartOrBenchAPI.nflplayers.enums.NflPosition;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,9 +22,11 @@ import java.util.UUID;
 public class NflPlayerController {
 
     private final NflPlayerRepository repo;
+    private final NflPlayerService service;
 
-    public NflPlayerController(NflPlayerRepository repo) {
+    public NflPlayerController(NflPlayerRepository repo, NflPlayerService service) {
         this.repo = repo;
+        this.service = service;
     }
 
     /**
@@ -122,5 +127,19 @@ public class NflPlayerController {
     @GetMapping(params = "name")
     public List<NflPlayerSummaryDto> searchByName(@RequestParam String name) {
         return repo.searchByName(name); // ideally ILIKE %name%
+    }
+
+    /**
+     * POST /players/batch — upserts players from the weekly player job, matched on gsis_id. Body is a bare JSON array
+     * (snake_case keys). Returns the nfl_player_info rows written, or 400 if the list is empty, a row has no gsis_id,
+     * or a team doesn't exist. SERVICE role only (SecurityConfig).
+     */
+    @PostMapping("/batch")
+    public ResponseEntity<Integer> postPlayerBatch(@RequestBody @NotEmpty List<@Valid NflPlayerDto> rows) {
+        try {
+            return ResponseEntity.ok(service.upsertPlayers(rows));
+        } catch (DataIntegrityViolationException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 }

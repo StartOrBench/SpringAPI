@@ -4,8 +4,12 @@ import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SimplePropertySqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,10 +18,12 @@ import java.util.UUID;
 @Repository
 public class NflPlayerRepository {
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
     private final SqlLoader sqlLoader;
 
-    public NflPlayerRepository(JdbcTemplate jdbc, SqlLoader sqlLoader) {
+    public NflPlayerRepository(JdbcTemplate jdbc, SqlLoader sqlLoader, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
         this.sqlLoader = sqlLoader;
     }
 
@@ -66,5 +72,12 @@ public class NflPlayerRepository {
     public List<NflPlayerSummaryDto> searchByName(String query) {
         String sql = sqlLoader.load("/nflplayers/searchByName.sql");
         return jdbc.query(sql, NflPlayerSummaryDto.ROW_MAPPER, "%" + query + "%");
+    }
+
+    /** Upserts link rows, then the info rows that reference them. Returns the info rows actually written. */
+    public int upsertBatch(List<NflPlayerDto> rows) {
+        SqlParameterSource[] batch = rows.stream().map(SimplePropertySqlParameterSource::new).toArray(SqlParameterSource[]::new);
+        namedJdbc.batchUpdate(sqlLoader.load("/upserts/nfl_player_id_link.sql"), batch);
+        return Arrays.stream(namedJdbc.batchUpdate(sqlLoader.load("/upserts/nfl_player_info.sql"), batch)).sum();
     }
 }

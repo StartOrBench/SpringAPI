@@ -47,7 +47,7 @@ class PlayerPoolIT extends PostgresIT {
         migrate("latest");
         NamedParameterJdbcTemplate namedJdbc = new NamedParameterJdbcTemplate(dataSource);
         statsRepo = new NflPlayerSeasonStatsRepository(jdbc, namedJdbc, new SqlLoader());
-        playerRepo = new NflPlayerRepository(jdbc, new SqlLoader());
+        playerRepo = new NflPlayerRepository(jdbc, new SqlLoader(), namedJdbc);
         rosterRepo = new FantasyRosterRepository(jdbc, new SqlLoader(), namedJdbc);
 
         for (String key : List.of("KC", "BUF")) {
