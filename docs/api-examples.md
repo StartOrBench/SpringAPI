@@ -10,6 +10,34 @@ GET http://localhost:8080/players/22222222-2222-2222-2222-222222222222
 GET http://localhost:8080/players?playerName=Josh%20Allen
 GET http://localhost:8080/players?playerName=Patrick%20Mahomes
 
+## Injuries (pipeline only)
+
+### Load injury reports
+POST http://localhost:8080/injuries/batch
+
+Called by the pipeline with a SERVICE token (a user or ADMIN token gets 403). Request, one row per injury report:
+```json
+[
+  {
+    "injury_id": 12345,
+    "player_id": "00000000-0000-0000-0000-000000000001",
+    "status": "Questionable",
+    "short_news": "Limited in practice",
+    "long_news": "Was limited Wednesday with an ankle injury.",
+    "source": "espn"
+  }
+]
+```
+`injury_id` is the provider's id for the report; `player_id` is our player id (from `nfl_player_id_link`). Both, and
+`status`, are required; the other fields may be left out. camelCase names (`injuryId`, `shortNews`, ...) are also
+accepted. Response 200 is the number of rows written, e.g. `1`. Sending a report again with the same `injury_id`
+updates it; sending it unchanged writes nothing and returns `0`.
+
+| Status | When |
+| --- | --- |
+| 400 | empty list, a required field missing, a malformed `player_id`, or a `player_id` that isn't a known player (nothing is written) |
+| 403 | no token, or a token that isn't SERVICE |
+
 ## Season (native leagues)
 
 A native (`SOB`) league moves through `status`: `PRE_DRAFT` → `DRAFTING` → `DRAFT_COMPLETE` → `IN_SEASON` →
