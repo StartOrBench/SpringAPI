@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import java.util.UUID;
 import java.time.OffsetDateTime;
 import com.example.StartOrBenchAPI.stats.StatsFixtures;
+import com.example.StartOrBenchAPI.injuries.InjuryController;
+import com.example.StartOrBenchAPI.injuries.InjuryService;
 import com.example.StartOrBenchAPI.nflplayers.NflPlayerController;
 import com.example.StartOrBenchAPI.nflplayers.NflPlayerRepository;
 import com.example.StartOrBenchAPI.nflplayers.NflPlayerService;
@@ -69,7 +71,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({FantasyRosterController.class, TeamInfoController.class, NflScoresController.class, NflDefenseController.class,
         NflPlayerWeeklyStatsController.class, NflPlayerSeasonStatsController.class,
         NflTeamWeeklyStatsController.class, NflTeamSeasonStatsController.class, NflDefenseStatsController.class,
-        ImportedScheduleController.class, MlServiceController.class, NflPlayerController.class})
+        ImportedScheduleController.class, MlServiceController.class, NflPlayerController.class, InjuryController.class})
 @Import({SecurityConfig.class, JwtUtil.class})
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
@@ -99,6 +101,7 @@ class SecurityConfigTest {
     @MockitoBean private MlServiceRepository mlServiceRepository;
     @MockitoBean private NflPlayerRepository playerRepository;
     @MockitoBean private NflPlayerService playerService;
+    @MockitoBean private InjuryService injuryService;
     @Autowired @Qualifier("requestMappingHandlerMapping") private RequestMappingHandlerMapping handlerMapping;
 
     private static final String USER_ID = "00000000-0000-0000-0000-000000000002";
@@ -115,6 +118,7 @@ class SecurityConfigTest {
         when(teamSeasonStatsService.upsertStats(anyList())).thenReturn(1);
         when(defenseService.upsertLiveStats(anyList())).thenReturn(1);
         when(playerService.upsertPlayers(anyList())).thenReturn(1);
+        when(injuryService.updateInjuries(anyList())).thenReturn(1);
         when(scheduleService.replacePairings(anyList())).thenReturn(1);
         when(scheduleService.updateMatchups(anyList())).thenReturn(1);
     }
@@ -468,6 +472,36 @@ class SecurityConfigTest {
         mockMvc.perform(playersBatch())
                 .andExpect(status().isForbidden());
         verifyNoInteractions(playerService);
+    }
+
+    // ---- POST /injuries/batch ----
+
+    private MockHttpServletRequestBuilder injuriesBatch() {
+        return post("/injuries/batch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"injury_id\":1,\"player_id\":\"" + USER_ID + "\",\"status\":\"Out\"}]");
+    }
+
+    @Test
+    void injuriesBatch_serviceToken_returns200() throws Exception {
+        mockMvc.perform(injuriesBatch().header("Authorization", token("stats-service", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(content().string("1"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"USER", "ADMIN"})
+    void injuriesBatch_userOrAdminToken_returns403(String role) throws Exception {
+        mockMvc.perform(injuriesBatch().header("Authorization", token(USER_ID, role)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(injuryService);
+    }
+
+    @Test
+    void injuriesBatch_noToken_returns403() throws Exception {
+        mockMvc.perform(injuriesBatch())
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(injuryService);
     }
 
     // ---- POST /fantasy/schedule/batch, PUT /fantasy/schedule/matchups/batch ----
