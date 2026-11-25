@@ -187,12 +187,13 @@ class DraftControllerTest {
     @Test
     void available_passesFiltersAndDefaults() throws Exception {
         when(service.available(7L, "RB", 1, 10)).thenReturn(List.of(
-                new AvailablePlayerDto(PLAYER, null, "Bijan Robinson", "RB", "ATL", new BigDecimal("300.5"))));
+                new AvailablePlayerDto(PLAYER, null, "Bijan Robinson", "RB", "ATL", new BigDecimal("300.5"), "Questionable")));
 
         mockMvc.perform(get("/fantasy/leagues/7/draft/available?position=RB&page=1&size=10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Bijan Robinson"))
-                .andExpect(jsonPath("$[0].lastSeasonPoints").value(300.5));
+                .andExpect(jsonPath("$[0].lastSeasonPoints").value(300.5))
+                .andExpect(jsonPath("$[0].injuryStatus").value("Questionable"));
 
         mockMvc.perform(get("/fantasy/leagues/7/draft/available")).andExpect(status().isOk());
         verify(service).available(7L, null, 0, 25);
