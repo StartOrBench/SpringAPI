@@ -6,12 +6,20 @@ WITH pts AS (
     FROM nfl_player_weekly_stats
     WHERE season = :season AND season_type = 'REG'
     GROUP BY player_id
+),
+-- A player can have more than one historical row (one per ESPN injury_id); only the most
+-- recently updated one reflects their current status.
+latest_injury AS (
+    SELECT DISTINCT ON (player_id) player_id, status AS injury_status
+    FROM nfl_player_injuries
+    ORDER BY player_id, updated_at DESC
 )
 SELECT * FROM (
     SELECT p.player_id, CAST(NULL AS uuid) AS def_id, p.full_name AS name, p.position, p.team_key AS team,
-           pts.points
+           pts.points, li.injury_status
     FROM nfl_player_info p
     LEFT JOIN pts ON pts.player_id = p.player_id
+    LEFT JOIN latest_injury li ON li.player_id = p.player_id
     WHERE p.active = true
       AND p.position IN ('QB', 'RB', 'WR', 'TE', 'K')
       AND (CAST(:position AS text) IS NULL OR p.position = CAST(:position AS text))
@@ -20,7 +28,9 @@ SELECT * FROM (
                       JOIN fantasy_team_info t ON t.user_team_id = r.roster_id
                       WHERE t.league_id = :leagueId AND r.player_id = p.player_id)
     UNION ALL
-    SELECT CAST(NULL AS uuid), d.def_id, t.full_name || ' D/ST', 'DEF', d.team_abbr, CAST(NULL AS numeric)
+    -- A defense has no injury report, so its status is always null.
+    SELECT CAST(NULL AS uuid), d.def_id, t.full_name || ' D/ST', 'DEF', d.team_abbr, CAST(NULL AS numeric),
+           CAST(NULL AS text)
     FROM nfl_defenses d
     JOIN nfl_team_info t ON t.team_key = d.team_abbr
     WHERE (CAST(:position AS text) IS NULL OR CAST(:position AS text) = 'DEF')
