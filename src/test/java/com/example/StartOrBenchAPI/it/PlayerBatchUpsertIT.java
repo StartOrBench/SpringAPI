@@ -70,13 +70,13 @@ class PlayerBatchUpsertIT extends PostgresIT {
 
     private static NflPlayerDto row(String gsisId, String team, String status, boolean active, Long sleeperId) {
         return new NflPlayerDto(null, team, 15, "Pat", "Mahomes", "Pat Mahomes", "QB", "OFF", active, status, "6'2\"", 225,
-                LocalDate.of(1995, 9, 17), 9, "https://example.com/m.png", gsisId, sleeperId, 3139477L, 18890L,
+                LocalDate.of(1995, 9, 17), 9, "https://example.com/m.png", null, gsisId, sleeperId, 3139477L, 18890L,
                 "Texas Tech", 2017, 1, 10, "KC");
     }
 
     private static NflPlayerDto allNull(String gsisId) {
         return new NflPlayerDto(null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, gsisId, null, null, null, null, null, null, null, null);
+                null, null, null, null, gsisId, null, null, null, null, null, null, null, null);
     }
 
     private static Map<String, Object> info(String gsisId) {
@@ -147,7 +147,7 @@ class PlayerBatchUpsertIT extends PostgresIT {
     void existingPlayer_onlyChangesTeamStatusAndActive() {
         repo.upsertBatch(List.of(row("00-existing", "KC", "Active", true, null)));
         NflPlayerDto changed = new NflPlayerDto(null, "BUF", 99, "New", "Name", "New Name", "WR", "DEF", false, "Inactive",
-                "5'0\"", 100, LocalDate.of(2000, 1, 1), 0, "other", "00-existing", null, null, null, "Other", 2000, 7, 200, "BUF");
+                "5'0\"", 100, LocalDate.of(2000, 1, 1), 0, "other", null, "00-existing", null, null, null, "Other", 2000, 7, 200, "BUF");
 
         assertThat(repo.upsertBatch(List.of(changed))).isEqualTo(1);
 

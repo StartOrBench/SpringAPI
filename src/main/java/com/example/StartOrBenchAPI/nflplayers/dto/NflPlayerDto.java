@@ -29,6 +29,9 @@ public record NflPlayerDto(
         @JsonAlias("experience") Integer experience,
         @JsonAlias("headshot_url") String headshotUrl,
 
+        // Read-only: joined from nfl_player_injuries at read time, so a batch write can't set it.
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) String injuryStatus,
+
         // Write-only: nfl_player_id_link ids
         @NotBlank @JsonAlias("gsis_id") @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String gsisId,
         @JsonAlias("sleeper_id") @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) Long sleeperId,
@@ -59,6 +62,7 @@ public record NflPlayerDto(
                     rs.getObject("birthdate", LocalDate.class),
                     (Integer) rs.getObject("experience"),
                     rs.getString("headshot_url"),
+                    rs.getString("injury_status"),
                     null, null, null, null, null, null, null, null, null
             );
 }

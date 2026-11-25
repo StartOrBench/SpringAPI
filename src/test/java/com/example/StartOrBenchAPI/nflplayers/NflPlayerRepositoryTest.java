@@ -45,7 +45,7 @@ class NflPlayerRepositoryTest {
     private NflPlayerSummaryDto samplePlayer() {
         return new NflPlayerSummaryDto(
                 PLAYER_ID, "Patrick Mahomes", "QB",
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null
         );
     }
 

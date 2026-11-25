@@ -4,6 +4,7 @@ import com.example.StartOrBenchAPI.config.SqlLoader;
 import com.example.StartOrBenchAPI.fantasy.rosters.FantasyRosterRepository;
 import com.example.StartOrBenchAPI.fantasy.rosters.dto.RosteredAssetDto;
 import com.example.StartOrBenchAPI.nflplayers.NflPlayerRepository;
+import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerDto;
 import com.example.StartOrBenchAPI.nflplayers.dto.NflPlayerSummaryDto;
 import com.example.StartOrBenchAPI.stats.season.NflPlayerSeasonStatsRepository;
 import com.example.StartOrBenchAPI.stats.season.dto.SeasonFantasySummaryDto;
@@ -92,6 +93,15 @@ class PlayerPoolIT extends PostgresIT {
         jdbc.update("insert into fantasy_rosters (roster_id, player_id, is_starter) values (?, ?, true)", mine, qb);
         jdbc.update("insert into fantasy_rosters (roster_id, def_id, is_starter) values (?, ?, false)", theirs, defKc);
         jdbc.update("insert into fantasy_rosters (roster_id, player_id, is_starter) values (?, ?, true)", elsewhere, kicker);
+
+        // A superseded injury_id for the QB (older updated_at) plus the current one: only the
+        // latter should surface, proving the "latest row per player" pick in the summary SQL.
+        jdbc.update("""
+                insert into nfl_player_injuries (injury_id, player_id, status, updated_at)
+                values (1, ?, 'Out', now() - interval '1 day')""", qb);
+        jdbc.update("""
+                insert into nfl_player_injuries (injury_id, player_id, status, updated_at)
+                values (2, ?, 'Questionable', now())""", qb);
     }
 
     @AfterAll
@@ -152,8 +162,10 @@ class PlayerPoolIT extends PostgresIT {
 
         assertThat(results).extracting(NflPlayerSummaryDto::id).containsExactly(kicker, qb);   // by name: "K KC", "QB KC"
         assertThat(results.get(0).totalFantasyPoints()).isEqualByComparingTo("17");
+        assertThat(results.get(0).injuryStatus()).isNull();   // no injury row for the kicker
         assertThat(results.get(1).avgFantasyPoints()).isEqualByComparingTo("38.24");
         assertThat(results.get(1).previousWeekPoints()).isEqualByComparingTo("46.48");
+        assertThat(results.get(1).injuryStatus()).isEqualTo("Questionable");   // the superseded "Out" row must not win
     }
 
     @Test
@@ -161,9 +173,12 @@ class PlayerPoolIT extends PostgresIT {
         assertThat(playerRepo.findById(kicker, null)).hasValueSatisfying(k -> {
             assertThat(k.totalFantasyPoints()).isEqualByComparingTo("17");
             assertThat(k.avgFantasyPoints()).isEqualByComparingTo("17");
+            assertThat(k.injuryStatus()).isNull();
         });
-        assertThat(playerRepo.findById(qb, null)).hasValueSatisfying(q ->
-                assertThat(q.projectedPoints()).isEqualByComparingTo("30.1"));
+        assertThat(playerRepo.findById(qb, null)).hasValueSatisfying(q -> {
+            assertThat(q.projectedPoints()).isEqualByComparingTo("30.1");
+            assertThat(q.injuryStatus()).isEqualTo("Questionable");
+        });
     }
 
     @Test
@@ -173,6 +188,20 @@ class PlayerPoolIT extends PostgresIT {
         // not whatever the latest loaded projection week happens to be.
         assertThat(playerRepo.findById(qb, 2)).hasValueSatisfying(q ->
                 assertThat(q.projectedPoints()).isEqualByComparingTo("20"));
+    }
+
+    @Test
+    void activePlayerReadsCarryTheSameInjuryStatus() {
+        Map<UUID, NflPlayerDto> byId = playerRepo.getActivePlayers().stream()
+                .collect(Collectors.toMap(NflPlayerDto::playerId, Function.identity()));
+
+        assertThat(byId.get(qb).injuryStatus()).isEqualTo("Questionable");
+        assertThat(byId.get(kicker).injuryStatus()).isNull();
+
+        assertThat(playerRepo.getActiveByPosition("QB")).extracting(NflPlayerDto::injuryStatus)
+                .containsExactly("Questionable");
+        assertThat(playerRepo.findByName("QB KC")).extracting(NflPlayerDto::injuryStatus)
+                .containsExactly("Questionable");
     }
 
     @Test

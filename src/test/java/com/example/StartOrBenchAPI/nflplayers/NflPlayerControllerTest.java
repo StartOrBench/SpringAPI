@@ -51,7 +51,14 @@ class NflPlayerControllerTest {
     private NflPlayerSummaryDto samplePlayer() {
         return new NflPlayerSummaryDto(
                 PLAYER_ID, "Patrick Mahomes", "QB",
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null
+        );
+    }
+
+    private NflPlayerSummaryDto samplePlayerWithInjury(String status) {
+        return new NflPlayerSummaryDto(
+                PLAYER_ID, "Patrick Mahomes", "QB",
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, status
         );
     }
 
@@ -62,7 +69,17 @@ class NflPlayerControllerTest {
         mockMvc.perform(get("/players/" + PLAYER_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Patrick Mahomes"))
-                .andExpect(jsonPath("$.position").value("QB"));
+                .andExpect(jsonPath("$.position").value("QB"))
+                .andExpect(jsonPath("$.injuryStatus").doesNotExist());
+    }
+
+    @Test
+    void getById_withInjury_includesInjuryStatus() throws Exception {
+        when(repo.findById(PLAYER_ID, null)).thenReturn(Optional.of(samplePlayerWithInjury("Questionable")));
+
+        mockMvc.perform(get("/players/" + PLAYER_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.injuryStatus").value("Questionable"));
     }
 
     @Test
@@ -156,7 +173,7 @@ class NflPlayerControllerTest {
     void getAllActive_leavesOutTheWriteOnlyFields() throws Exception {
         when(repo.getActivePlayers()).thenReturn(List.of(new NflPlayerDto(
                 PLAYER_ID, "KC", 15, "Patrick", "Mahomes", "Patrick Mahomes", "QB", "OFF", true, "Active", "6'2\"", 225,
-                null, 9, null, "00-0033873", 4046L, null, null, "Texas Tech", 2017, 1, 10, "KC")));
+                null, 9, null, null, "00-0033873", 4046L, null, null, "Texas Tech", 2017, 1, 10, "KC")));
 
         mockMvc.perform(get("/players/getAllActive"))
                 .andExpect(status().isOk())
@@ -165,5 +182,16 @@ class NflPlayerControllerTest {
                 .andExpect(jsonPath("$[0].sleeperId").doesNotExist())
                 .andExpect(jsonPath("$[0].college").doesNotExist())
                 .andExpect(jsonPath("$[0].draftYr").doesNotExist());
+    }
+
+    @Test
+    void getAllActive_includesInjuryStatus() throws Exception {
+        when(repo.getActivePlayers()).thenReturn(List.of(new NflPlayerDto(
+                PLAYER_ID, "KC", 15, "Patrick", "Mahomes", "Patrick Mahomes", "QB", "OFF", true, "Active", "6'2\"", 225,
+                null, 9, null, "Questionable", "00-0033873", 4046L, null, null, "Texas Tech", 2017, 1, 10, "KC")));
+
+        mockMvc.perform(get("/players/getAllActive"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].injuryStatus").value("Questionable"));
     }
 }
