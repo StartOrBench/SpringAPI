@@ -315,18 +315,31 @@ class SeasonLifecycleIT extends PostgresIT {
     @Test
     void theSeasonStartsAtTheFirstNflWeekNoGameHasStarted() {
         int season = 2031;
-        game(season, 1, "post");
-        game(season, 1, "post");
-        game(season, 2, "post");
-        game(season, 2, "in");      // week 2 has begun
-        game(season, 3, "pre");
-        game(season, 3, "pre");
-        game(season, 4, "pre");
+        game(season, 1, "post", -72);
+        game(season, 1, "post", -72);
+        game(season, 2, "post", -48);
+        game(season, 2, "in", -48);      // week 2 has begun
+        game(season, 3, "pre", 48);
+        game(season, 3, "pre", 48);
+        game(season, 4, "pre", 96);
 
         assertThat(seasonRepo.scoreboardRowCount(season)).isEqualTo(7);
         assertThat(seasonRepo.firstUnstartedWeek(season)).contains(3);
         assertThat(seasonRepo.scoreboardRowCount(2032)).isZero();
         assertThat(seasonRepo.firstUnstartedWeek(2032)).isEmpty();
+    }
+
+    @Test
+    void aPreStateGameWhoseKickoffHasAlreadyPassedCountsAsStarted() {
+        // A backfilled schedule whose game_state is never flipped from 'pre' for past weeks (nothing polls them
+        // live anymore) must still count as started once its real kickoff has passed - otherwise schedule
+        // generation picks a week that the lineup/trade lock (fantasy/lock/teamStates.sql) considers already begun.
+        int season = 2033;
+        game(season, 1, "pre", -72);
+        game(season, 2, "pre", 48);
+
+        assertThat(seasonRepo.firstUnstartedWeek(season)).contains(2);
+        jdbc.update("delete from nfl_scoreboard where season = ?", season);
     }
 
     @Test
@@ -354,11 +367,13 @@ class SeasonLifecycleIT extends PostgresIT {
         jdbc.update("delete from nfl_scoreboard where season in (2031, 2032)");
     }
 
-    private void game(int season, int week, String state) {
+    /** @param hoursFromNow kickoff relative to now; negative for a game already underway/finished. */
+    private void game(int season, int week, String state, int hoursFromNow) {
         jdbc.update("""
                 insert into nfl_scoreboard (gameid, season, week, game_datetime, game_state, game_status, period, gameclock,
                                             home_team, home_score, away_team, away_score)
-                values (?, ?, ?, now(), ?, 'STATUS_X', 1, '0:00', 'KC', 0, 'DEN', 0)""", gameId++, season, week, state);
+                values (?, ?, ?, now() + make_interval(hours => ?), ?, 'STATUS_X', 1, '0:00', 'KC', 0, 'DEN', 0)""",
+                gameId++, season, week, hoursFromNow, state);
     }
 
     /** "<asset id>:<is_starter>" for each of the team's roster entries, sorted. */
