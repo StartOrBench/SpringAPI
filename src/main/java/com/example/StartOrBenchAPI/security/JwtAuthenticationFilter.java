@@ -23,6 +23,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtUtil = jwtUtil;
     }
 
+    /**
+     * A controller-thrown {@code ResponseStatusException} becomes {@code response.sendError(...)}, which triggers
+     * an internal forward to {@code /error} — a new dispatch that {@code OncePerRequestFilter} skips by default.
+     * {@code /error} isn't on the public allow-list, so it falls under {@code anyRequest().authenticated()}; without
+     * this filter re-running on that dispatch, the forwarded request looks unauthenticated and the real error status
+     * gets shadowed by the 401 entry point instead of the status the controller actually sent (see SecurityConfig).
+     */
+    @Override
+    protected boolean shouldNotFilterErrorDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
